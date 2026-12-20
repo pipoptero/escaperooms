@@ -10816,8 +10816,51 @@ function awardSealHtml(award) {
   </div>`;
 }
 
-function awardSeals(room, limit = 3) {
+// Top Room 2026 · https://terpeca.com/results/2026/phase2
+// Presentation only. A null rank denotes an official unranked winner.
+const TERPECA_TOP_ROOM_2026 = new Map([
+  ['magic-universe', 1],
+  ['horror-asylum', 4],
+  ['el-secreto-de-los-krugger', 6],
+  ['katrina', 8],
+  ['londium', 12],
+  ['una-aventura-de-leyenda', 19],
+  ['intracorpus', 20],
+  ['tu-tambien-sonaras', 21],
+  ['space-base-extermination', 24],
+  ['la-taberna', 25],
+  ['abduction-6-tortugas', 34],
+  ['la-isla-de-las-munecas', 45],
+  ['night-of-the-meteor', 50],
+  ['jurasico', 60],
+  ['atraco-al-compadre', 66],
+  ['la-santa', 67],
+  ['k-o-n-g-protocol', 69],
+  ['nightshift', 81],
+  ['la-peluqueria', 83],
+  ['la-tienda-de-te-del-sr-miyagi', 85],
+  ['outline', 88],
+  ['el-secreto-de-jaipur', 90],
+  ['la-posesion', 95],
+]);
+
+function terpecaTopRoom2026(room) {
+  if (!TERPECA_TOP_ROOM_2026.has(room.id)) return null;
+  const rank = TERPECA_TOP_ROOM_2026.get(room.id);
+  return {
+    source_id: 'terpeca', source_name: 'TERPECA', category: 'Top Room',
+    year: 2026, status: 'winner', rank, label: rank ? `TOP #${rank}` : 'TOP'
+  };
+}
+
+function displayAwardsFor(room) {
   const awards = publicAwardsFor(room);
+  // The legacy substring matcher also matches Inmortum 2 for Inmortum.
+  return room.id === 'inmortum' ? awards.filter(a => a.source_id !== 'terpeca') : awards;
+}
+
+function awardSeals(room, limit = 3) {
+  const awards = displayAwardsFor(room);
   const visible = awards.slice(0, limit);
   ['giba_awards', 'horror_awards'].forEach((sourceId, index) => {
     const preferred = awards.find(a => a.source_id === sourceId);
@@ -10826,11 +10869,14 @@ function awardSeals(room, limit = 3) {
     }
   });
   const topTen = awards.filter(isTenEscapes2026TopTen);
-  return [...topTen, ...visible.filter(award => !topTen.includes(award))].map(awardSealHtml).join('');
+  const winner = terpecaTopRoom2026(room);
+  const seals = [...topTen, ...visible.filter(award => !topTen.includes(award))];
+  if (winner && limit > 0) seals.unshift(winner);
+  return seals.map(awardSealHtml).join('');
 }
 
 function awardTags(room, limit = 4) {
-  return publicAwardsFor(room).slice(0, limit).map(award => {
+  return displayAwardsFor(room).slice(0, limit).map(award => {
     const source = award.source_id === '10escapes' ? '10Escapes' : award.source_id === 'terpeca' ? 'TERPECA' : award.source_id === 'giba_awards' ? 'Giba' : award.source_id === 'horror_awards' ? 'Horror Awards' : 'Awards';
     return `<span class="tag tag-feature">${escapeHtml(source)} ${escapeHtml(award.label || '')}</span>`;
   }).join('');
@@ -11396,7 +11442,9 @@ function awardStatusText(award) {
 }
 
 function detailAwardsHtml(room) {
-  const awards = publicAwardsFor(room);
+  const winner = terpecaTopRoom2026(room);
+  const existing = displayAwardsFor(room);
+  const awards = winner ? [winner, ...existing] : existing;
   return `
     <div class="detail-section-title">Premios y nominaciones</div>
     <div class="detail-awards">
