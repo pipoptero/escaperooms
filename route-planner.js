@@ -41,10 +41,12 @@
 
   function recommendationFit(room, count) {
     if (room.abierto === false) return null;
-    if (!count) return 'any';
+    if (!count) return room.solo_portatil ? 'portable' : 'any';
     const min = number(roomValue(room, 'min_personas', 'minPlayers'));
     const max = number(roomValue(room, 'max_personas', 'maxPlayers'));
     if ((min && count < min) || (max && count > max)) return null;
+    if (room.solo_portatil || (room.max_personas_sede && count > room.max_personas_sede)) return 'portable';
+    if (room.id === 'virus-party') return 'split';
     if (room.id === 'virus') return 'children';
     if (!(min > 0 && max >= min)) return 'unknown';
     if (room.id === 'battlestar' || (room.max_personas_por_equipo > 0 && count > room.max_personas_por_equipo)) return 'split';
@@ -55,7 +57,7 @@
     const min = number(roomValue(room, 'min_personas', 'minPlayers'));
     const max = number(roomValue(room, 'max_personas', 'maxPlayers'));
     const fit = recommendationFit(room, players);
-    return { eligible: !!fit, known: min > 0 && max >= min, min, max, fit };
+    return { eligible: !!fit && fit !== 'portable', known: min > 0 && max >= min, min, max, fit };
   }
 
   function matchesExperience(room, experience) {

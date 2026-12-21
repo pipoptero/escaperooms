@@ -664,9 +664,15 @@ class PendingModalTest(unittest.TestCase):
         page.locator('.saved-route-detail-room').nth(1).get_by_role('button', name='Subir Katrina').click()
         page.wait_for_function("USER_ROUTES.r1.roomIds[0] === 'katrina'")
         self.assertEqual(self.db['userRoutes']['a']['r1']['roomIds'][0], 'katrina')
-        added_id = page.evaluate("""() => { const room=CATALOGO.find(item => !['olimpo','katrina'].includes(String(item.id))); const input=document.getElementById('saved-route-add-room'); input.value=`${room.nombre} · ${room.empresa || ''}`; return String(room.id); }""")
+        added_id = 'pesadillas-827641'
+        options = page.locator('#saved-route-room-options option').evaluate_all(
+            "opts => opts.map(o => o.value).filter(v => v.includes('Pesadillas') && v.endsWith(' · pesadillas-827641'))")
+        self.assertEqual(len(options), 1)
+        self.assertIn('Orihuela', options[0])
+        page.locator('#saved-route-add-room').fill(options[0])
         page.get_by_role('button', name='Añadir sala').click()
         page.wait_for_function("id => USER_ROUTES.r1.roomIds.includes(id)", arg=added_id)
+        self.assertEqual(self.db['userRoutes']['a']['r1']['roomIds'], ['katrina', 'olimpo', added_id])
         page.locator('.saved-route-detail-room').filter(has_text='Olimpo').get_by_role('button', name='Quitar Olimpo').click()
         page.wait_for_function("!USER_ROUTES.r1.roomIds.includes('olimpo')")
         page.locator('#saved-route-edit-name').fill('Ruta editada')
@@ -724,12 +730,36 @@ class PendingModalTest(unittest.TestCase):
         self.assertTrue(page.evaluate("() => { try { normalizeSavedRouteIdsForWrite(['sala-inexistente']); return false; } catch (_) { return true; } }"))
         self.assertEqual(page.evaluate("normalizeSavedRouteIdsForWrite(['sala-retirada-del-catalogo'], true)"), ['sala-retirada-del-catalogo'])
         self.assertTrue(page.evaluate("""() => { const rooms=CATALOGO.filter(room=>routePlannerReliableLocation(room)).slice(0,2); return !!savedRouteMapHtml({scope:'personal',roomIds:rooms.map(room=>String(room.id))}); }"""))
+        page.evaluate("""() => {
+          window.routeProbe = {pins: [], lines: 0};
+          ensureLeafletAssets = async () => true;
+          window.L = {
+            map: () => ({fitBounds(){}, remove(){}, invalidateSize(){}}),
+            tileLayer: () => ({addTo(){}}),
+            marker: pair => ({addTo: () => ({bindPopup: label => routeProbe.pins.push({pair,label})})}),
+            latLngBounds: () => ({pad(){}}),
+            polyline: () => { routeProbe.lines++; return {addTo(){}}; }
+          };
+        }""")
         for width, height in ((375, 812), (390, 844), (430, 900), (768, 1024), (1280, 800)):
             with self.subTest(viewport=f'{width}x{height}'):
                 page.set_viewport_size({'width': width, 'height': height})
+                pin_count = page.evaluate("routeProbe.pins.length") + 1
                 page.evaluate("openSavedRoute('missing','personal','')")
                 expect(page.get_by_text('Sala no disponible en el catálogo')).to_be_visible()
-                self.assertEqual(page.locator('#saved-route-map').count(), 0)
+                expect(page.locator('#saved-route-map')).to_be_visible()
+                expect(page.locator('#saved-route-modal .route-planner-label').filter(
+                    has_text='Sin ubicación confirmada: 2. Sala sin identificar')).to_be_visible()
+                page.wait_for_function("n => routeProbe.pins.length >= n", arg=pin_count)
+                self.assertEqual(page.evaluate("routeProbe.pins.length"), pin_count)
+                self.assertEqual(page.evaluate("routeProbe.lines"), 0)
+                self.assertEqual(page.evaluate("routeProbe.pins.at(-1).label"), '1. Olimpo')
+                self.assertTrue(page.evaluate("""() => {
+                    const coord = routePlannerReliableLocation(savedRouteCatalogRoom('olimpo'));
+                    const pair = routeProbe.pins.at(-1).pair;
+                    return pair[0] === coord.lat && pair[1] === coord.lon;
+                }"""))
+                self.assertNotIn('km en línea recta', page.locator('#saved-route-modal').inner_text())
                 dimensions = page.locator('#saved-route-modal .route-planner-dialog').evaluate("el => ({scrollWidth:el.scrollWidth,clientWidth:el.clientWidth})")
                 self.assertLessEqual(dimensions['scrollWidth'], dimensions['clientWidth'] + 1)
                 close = page.locator('#saved-route-modal .profile-close')

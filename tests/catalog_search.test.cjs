@@ -54,7 +54,19 @@ test('shared availability and group limits, including routes', () => {
   }
   const routes = planner.build(catalog,config).proposals;
   assert.ok(routes.length && routes.every(route => route.items.every(item => item.room.abierto !== false)));
-  for (const id of ['augustus-explorador','virus-party']) assert.equal(scope.recommendationFit(room(id),99),'total');
+  const box = room('augustus-explorador'), party = room('virus-party');
+  for (const n of [2,7,8,60,61,80]) {
+    assert.equal(scope.recommendationFit(box,n),'portable');
+    assert.equal(planner.playerCompatibility(box,n).eligible,false);
+  }
+  for (const n of [1,81,99]) assert.equal(scope.recommendationFit(box,n),null);
+  for (const n of [7,8,30,31,99,100,101]) {
+    const fit = n < 8 || n > 100 ? null : n <= 30 ? 'split' : 'portable';
+    assert.equal(scope.recommendationFit(party,n),fit);
+    assert.equal(planner.playerCompatibility(party,n).eligible,fit === 'split');
+    const cfg = {...config,zone:{level:'city',value:party.ciudad},players:n,count:1};
+    assert.equal(planner.build([party],cfg).available,fit === 'split' ? 1 : 0);
+  }
   for (const n of [4,5,8,9,16,17,99]) {
     for (const id of ['space-base-extermination','battlestar','horror-asylum','virus']) {
       const r = room(id);

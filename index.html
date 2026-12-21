@@ -2524,7 +2524,7 @@
 </div>
 <script src="firebase-config.js?v=53"></script>
 <script src="room-state.js"></script>
-<script src="route-planner.js?v=capacity-2"></script>
+<script src="route-planner.js?v=capacity-3"></script>
 <script src="saved-routes.js"></script>
 <script src="public-profile.js"></script>
 <script src="public-profile-firebase.js"></script>
@@ -7944,7 +7944,7 @@ function routePlannerCardHtml(item, config, startMinutes) {
   const key = jsString(room.id || roomKey(room));
   const pending = item.state.scopePending;
   const location = item.coord?.address || [room.ciudad, room.provincia].filter(Boolean).join(' · ') || 'Ubicación sin completar';
-  const players = playerLabel(room);
+  const players = room.max_personas_sede ? room.min_personas + ' - ' + room.max_personas_sede : playerLabel(room);
   const cover = room.imagen ? `<img class="route-room-cover" src="${escapeHtml(versionedLocalAsset(room.imagen))}" alt="Portada de ${escapeHtml(room.nombre || 'escape room')}" loading="lazy" onerror="this.outerHTML='<span class=&quot;route-room-cover-fallback&quot;>?</span>'">` : `<span class="route-room-cover-fallback">${escapeHtml(String(room.nombre || '?').slice(0,1))}</span>`;
   return `<article class="route-room-card">${cover}<div><span class="route-time">${routePlannerClock(startMinutes)} · ${duration} min</span><div class="route-room-name">${escapeHtml(room.nombre || 'Escape room')}</div><div class="route-room-company">${escapeHtml(room.empresa || 'Empresa sin completar')}</div><div class="route-room-meta">${escapeHtml(location)} · ${players ? `${escapeHtml(players)} jugadores` : 'jugadores sin dato'}<br>${item.rating ? `★ ${item.rating.toFixed(1)} global` : 'sin índice global'} · ${escapeHtml(room.dificultad || 'dificultad sin dato')} · ${room.terror === true ? 'terror' : room.terror === false ? 'sin terror' : 'terror sin dato'}${pending ? `<br>${config.scope ? 'pendiente del grupo' : 'pendiente personal'}` : ''}</div><div class="route-room-reason">${escapeHtml(routePlannerReason(item, config))}</div><div class="route-room-actions"><button class="auth-btn secondary" type="button" onclick="openRoutePlannerRoom('${key}')">Ver sala</button><button class="auth-btn ${pending ? 'secondary' : ''}" type="button" onclick="toggleRoutePlannerPending('${key}')" ${item.state.scopeDone ? 'disabled' : ''}>${pending ? 'Quitar pendiente' : 'Marcar pendiente'}</button></div></div></article>`;
 }
@@ -10461,6 +10461,10 @@ function recommendationFit(room, count) {
 }
 
 function capacityReason(room, fit) {
+  if (room.id === 'augustus-explorador') return 'Portátil · 2–7 por caja · Local opcional hasta 60';
+  if (room.id === 'virus-party') return fit === 'portable'
+    ? 'Solo portátil para eventos · Por equipos'
+    : 'Por equipos · En sede 8–30 · Portátil hasta 100';
   if (room.id === 'virus') return '8–12 años · Familias hasta 5 · Solo niños hasta 10';
   if (fit === 'unknown') return 'Aforo sin confirmar';
   if (fit === 'split') return room.id === 'battlestar' ? 'En dos equipos' : 'Equipos de hasta ' + room.max_personas_por_equipo;
@@ -10472,8 +10476,8 @@ function recommendationCard(room, fit) {
   const reason = capacityReason(room, fit);
   const key = jsString(roomKey(room));
   const rating = displayRating(room);
-  const players = playerLabel(room);
-  const location = [cleanValue(room.ciudad), cleanValue(room.provincia)].filter(Boolean).join(' - ');
+  const players = room.max_personas_sede && fit === 'split' ? room.min_personas + ' - ' + room.max_personas_sede : playerLabel(room);
+  const location = fit === 'portable' ? '' : [cleanValue(room.ciudad), cleanValue(room.provincia)].filter(Boolean).join(' - ');
   const awards = awardTags(room, 2);
   return `<div class="assistant-card" role="button" tabindex="0" onclick="openDetail('catalogo','${key}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('catalogo','${key}')}">
     <div class="assistant-card-title">${escapeHtml(room.nombre || 'Escape room')}</div>
@@ -10522,7 +10526,7 @@ function recommendRooms() {
     .map(room => ({ room, score: recommendationScore(room, query) }))
     .sort((a, b) => b.score - a.score);
 
-  const groups = {any: [], single: [], total: [], children: [], split: [], unknown: []};
+  const groups = {any: [], single: [], total: [], portable: [], children: [], split: [], unknown: []};
   for (const {room} of results) {
     const fit = recommendationFit(room, players);
     if (groups[fit].length < (fit === 'unknown' ? 2 : 6)) groups[fit].push(recommendationCard(room, fit));
@@ -10533,6 +10537,7 @@ function recommendRooms() {
     ? groups.any.join('') + groups.single.join('') + groups.total.join('')
       + groupHtml(groups.children, 'Solo para grupos infantiles o familias con niños de 8 a 12 años')
       + groupHtml(groups.split, 'Solo si dividís el grupo')
+      + groupHtml(groups.portable, 'Portátiles para vuestro evento, sin parada en sede')
       + groupHtml(groups.unknown, 'Consultad el aforo antes de reservar')
     : '<div class="assistant-empty">No he encontrado salas con esos criterios. Prueba ampliando zona, estilo, premios o estado.</div>';
 }
