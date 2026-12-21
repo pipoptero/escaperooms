@@ -384,6 +384,8 @@ def room_locations():
 
 def exact_room_location(room):
     locations = room_locations()
+    if room.get("solo_id_catalogo"):
+        return locations.get(room["id"], {})
     candidates = []
     for value in (room.get("id"), room_identity(room), room_url_slug(room), *room_alias_keys(room)):
         raw = text(value)
@@ -397,6 +399,8 @@ def exact_room_location(room):
 
 
 def app_hash_key(room):
+    if room.get("solo_id_catalogo"):
+        return room["id"]
     return slugify(canonical_room_name(room), "_").replace("_", "-")
 
 
@@ -518,6 +522,8 @@ def photo_entries(room, photos_data):
 
 
 def video_entry(room, videos_data):
+    if room.get("solo_id_catalogo"):
+        return videos_data.get(room["id"], {})
     candidates = []
     for value in (room.get("id"), room_identity(room), room_url_slug(room), *room_alias_keys(room)):
         raw = text(value)
@@ -1265,6 +1271,7 @@ def review_page(room, photos, social_image_path=""):
                 "publisher": {"@id": site_url("/#organization")},
                 "itemReviewed": {
                     "@type": "EntertainmentBusiness",
+                    **({"url": room_link} if room.get("id") == "pesadillas" else {}),
                     "name": f"{name}{' - ' + company if company else ''}",
                     "address": {
                         "@type": "PostalAddress",
@@ -1983,6 +1990,21 @@ def room_price(room):
     return f"{value:g} €" if value else ""
 
 
+def visit_links(room):
+    visit = room.get("visita_verificada")
+    if not visit:
+        return ""
+    web = text(room.get("web"))
+    anchor = text(visit.get("ancla_reserva"))
+    address = text(room.get("direccion"))
+    links = []
+    if web.startswith("https://") and web == room.get("fuente_url"):
+        links.append(("Reservar", web + "#" + quote(anchor, safe="")) if anchor else ("Web oficial", web))
+    if address:
+        links.append(("Cómo llegar", "https://www.google.com/maps/dir/?api=1&destination=" + quote(address, safe="")))
+    return "".join(f'<a class="btn secondary" href="{escape(url)}" target="_blank" rel="noopener noreferrer">{label}</a>' for label, url in links)
+
+
 def room_facts(room, location_data):
     city = text(location_data.get("city")) or text(room.get("ciudad"))
     province = text(location_data.get("province")) or text(room.get("provincia"))
@@ -1993,7 +2015,7 @@ def room_facts(room, location_data):
         ("Comunidad", canonical_region(room.get("comunidad"))),
         ("Dirección", text(location_data.get("address")) or text(room.get("direccion"))),
         ("Duración", f'{text(room.get("duracion"))} minutos' if text(room.get("duracion")) else ""),
-        ("Jugadores", room_players(room)),
+        ("Jugadores", " · ".join(filter(None, (room_players(room), (room.get("visita_verificada") or {}).get("nota_jugadores"))))),
         ("Precio orientativo", room_price(room)),
         ("Dificultad", text(room.get("dificultad"))),
         ("Temática", text(room.get("tematica")) or text(room.get("tipo"))),
@@ -2116,7 +2138,7 @@ def room_page(item, position, location_links=None, review_slugs=None, videos_dat
     park_names = {"the-village": "The Village", "terrorland": "Terrorland"}
     if park_id in park_names:
         links.append((f"Pertenece a {park_names[park_id]}", site_url(f"/#scream-park/{park_id}")))
-    review_slug = room_url_slug(room)
+    review_slug = linked_review_slug(room)
     if review_slug in (review_slugs or set()):
         links.append((f"Review de {name}", site_url(f"/reviews/{review_slug}/")))
     internal_links_html = "\n".join(
@@ -2276,7 +2298,7 @@ def room_page(item, position, location_links=None, review_slugs=None, videos_dat
 {f'      {score_comparison_html}' if score_comparison_html else ''}
       <p>{escape(body_description)}</p>{ranking_method_html}
       <div class="actions">
-        <a class="btn" href="{escape(app_link)}">Abrir ficha interactiva</a>
+        <a class="btn" href="{escape(app_link)}">Abrir ficha interactiva</a>{visit_links(room)}
         {f'<a class="btn secondary" href="../../ranking/">Ver ranking completo</a>' if has_score else '<a class="btn secondary" href="../../">Ver catálogo</a>'}
       </div>
     </div>
@@ -2311,6 +2333,11 @@ def room_page(item, position, location_links=None, review_slugs=None, videos_dat
 """
 
 
+def linked_review_slug(room):
+    # Homonyms with a distinct catalog ID must not inherit another room's review.
+    return room["id"] if room.get("solo_id_catalogo") else room_url_slug(room)
+
+
 def room_quality_score(item, review_slugs=None, videos_data=None):
     room = item.get("room") or {}
     synopsis = text(room.get("descripcion"))
@@ -2327,7 +2354,7 @@ def room_quality_score(item, review_slugs=None, videos_data=None):
         score += 5
     if decimal((item.get("rating") or {}).get("global_score")) > 0:
         score += 10
-    if room_url_slug(room) in (review_slugs or set()):
+    if linked_review_slug(room) in (review_slugs or set()):
         score += 15
     video = video_entry(room, videos_data or {})
     if text(video.get("upload_date")) and text(video.get("thumbnail")):
@@ -2339,7 +2366,7 @@ def room_is_indexable(item, review_slugs=None, videos_data=None):
     room = item.get("room") or {}
     synopsis = text(room.get("descripcion"))
     has_synopsis = folded(synopsis) != "sin sinopsis" and len(synopsis) >= 80
-    has_review = room_url_slug(room) in (review_slugs or set())
+    has_review = linked_review_slug(room) in (review_slugs or set())
     video = video_entry(room, videos_data or {})
     has_video = bool(text(video.get("upload_date")) and text(video.get("thumbnail")))
     return (has_synopsis or has_review or has_video) and room_quality_score(item, review_slugs, videos_data) >= 35

@@ -34885,7 +34885,8 @@
       "fuente_revisada": "2026-08-13",
       "estado_verificacion": "new",
       "estado_origen": "new",
-      "estado_origen_fecha": "2026-08-13"
+      "estado_origen_fecha": "2026-08-13",
+      "solo_id_catalogo": true
     },
     {
       "id": "pesadillas-2",
@@ -44218,7 +44219,11 @@
       "tematica": "Tensión; Terror",
       "tipo": "Escape room",
       "direccion": "Carrer Joan Riera, 32, 08042 Barcelona",
-      "descripcion": "El hongo Cordyceps se ha extendido y vuestro equipo sale en busca de una cura. Tendréis dos horas para seguir las pistas y decidir juntos cómo avanzar. Podéis elegir entre tensión y terror."
+      "descripcion": "El hongo Cordyceps se ha extendido y vuestro equipo sale en busca de una cura. Tendréis dos horas para seguir las pistas y decidir juntos cómo avanzar. Podéis elegir entre tensión y terror.",
+      "visita_verificada": {
+        "nota_jugadores": "A elegir entre tensión y terror.",
+        "ancla_reserva": ""
+      }
     },
     {
       "id": "battlestar",
@@ -44245,7 +44250,11 @@
       "tipo": "Escape room",
       "direccion": "Travesía de Meicende, 190, bajo D, Arteixo",
       "descripcion": "La nave se queda sin energía y dos bandos se disputan el mando. El grupo de 4 a 12 personas se divide en dos equipos, humanos y cíborgs. Gana quien recupere más energía en una hora.",
-      "dificultad": "Medio"
+      "dificultad": "Medio",
+      "visita_verificada": {
+        "nota_jugadores": "El grupo se divide en dos equipos.",
+        "ancla_reserva": "reservar"
+      }
     },
     {
       "id": "balneario-aguaquieta",
@@ -44271,7 +44280,11 @@
       "tematica": "Misterio; Terror",
       "tipo": "Escape room",
       "direccion": "Calle de Violeta Parra, 26, 50015 Zaragoza",
-      "descripcion": "¿Qué pasó en el balneario antes de que cerrara sus puertas? Tenéis 100 minutos para investigar el misterio. Podéis elegir entre Aguaquieta, sin actores, y Aguamuerta, la modalidad de terror."
+      "descripcion": "¿Qué pasó en el balneario antes de que cerrara sus puertas? Tenéis 100 minutos para investigar el misterio. Podéis elegir entre Aguaquieta, sin actores, y Aguamuerta, la modalidad de terror.",
+      "visita_verificada": {
+        "nota_jugadores": "Aguaquieta (misterio sin actores) o Aguamuerta (terror).",
+        "ancla_reserva": "calendario"
+      }
     },
     {
       "id": "el-tesoro-de-aurora",
@@ -44297,7 +44310,11 @@
       "tematica": "Infantil; Aventura; Misterio",
       "tipo": "Escape room",
       "direccion": "Calle de Boltaña, 40, nave 1, 28022 Madrid",
-      "descripcion": "La exploradora Aurora dejó pistas sobre un tesoro escondido. En esta aventura infantil para grupos de 7 a 14 años, los participantes tienen una hora para interpretar los mapas y resolver los enigmas en equipo."
+      "descripcion": "La exploradora Aurora dejó pistas sobre un tesoro escondido. En esta aventura infantil para grupos de 7 a 14 años, los participantes tienen una hora para interpretar los mapas y resolver los enigmas en equipo.",
+      "visita_verificada": {
+        "nota_jugadores": "Actividad infantil de 7 a 14 años.",
+        "ancla_reserva": "ncerrados-reserva-wrapper"
+      }
     }
   ],
   "meta": {

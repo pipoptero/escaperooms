@@ -4654,6 +4654,7 @@ function exactLocationForRoom(room) {
     const lon = Number(entry?.lon);
     return Number.isFinite(lat) && Number.isFinite(lon) ? { ...entry, lat, lon } : null;
   };
+  if (room?.solo_id_catalogo) return locationForKey(room.id);
   const directKey = slugify(room?.id || '');
 
   // Los estados personales y de grupo pueden conservar IDs antiguos. Cuando
@@ -10977,6 +10978,7 @@ function detailRefForRoom(room, order = ['catalogo', 'pendientes', 'hechos']) {
 }
 
 function detailHashFor(kind, room) {
+  if (kind === 'catalogo' && room.solo_id_catalogo) return 'room/' + encodeURIComponent(room.id);
   const key = userRoomKey(room).replace(/_/g, '-');
   if (!key) return '';
   return `${kind === 'hechos' ? 'review' : 'room'}/${encodeURIComponent(key)}`;
@@ -11103,7 +11105,7 @@ function findDeepLinkTarget(type, key) {
     const review = reviewRooms().find(byUserKey);
     return review ? { kind: 'hechos', key: roomKey(review) } : null;
   }
-  const catalog = CATALOGO.find(byUserKey);
+  const catalog = CATALOGO.find(r => r.solo_id_catalogo && r.id === key) || CATALOGO.find(byUserKey);
   if (catalog) return { kind: 'catalogo', key: roomKey(catalog) };
   const review = reviewRooms().find(byUserKey);
   if (review) return { kind: 'hechos', key: roomKey(review) };
@@ -11221,6 +11223,7 @@ function reviewSynopsisHtml(room) {
 }
 
 function officialVideoForRoom(room) {
+  if (room?.solo_id_catalogo) return OFFICIAL_VIDEOS?.[room.id] || null;
   if (!room || !OFFICIAL_VIDEOS || !Object.keys(OFFICIAL_VIDEOS).length) return null;
   const catalogRoom = catalogRoomForReview(room);
   const keys = [
@@ -11575,6 +11578,22 @@ window.visualViewport?.addEventListener('resize', syncDetailViewport);
 window.visualViewport?.addEventListener('scroll', syncDetailViewport);
 window.addEventListener('resize', syncDetailViewport);
 
+function visitLinksHtml(room) {
+  const visit = room.visita_verificada;
+  const links = [];
+  const add = (label, href) => links.push(`<a class="detail-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+  if (visit) {
+    if (room.web?.startsWith('https://') && room.web === room.fuente_url) {
+      const anchor = visit.ancla_reserva;
+      add(anchor ? 'Reservar' : 'Web oficial', anchor ? room.web + '#' + encodeURIComponent(anchor) : room.web);
+    }
+    if (room.direccion?.trim()) add('Cómo llegar', 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(room.direccion.trim()));
+  } else if (room.web && /^https?:\/\//i.test(room.web)) {
+    add('Ver web oficial', room.web);
+  }
+  return links.join('');
+}
+
 function openDetail(kind, key, options = {}) {
   const room = findDetailRoom(kind, key);
   if (!room) return;
@@ -11603,7 +11622,7 @@ function openDetail(kind, key, options = {}) {
     ${isReview ? detailSharePanelHtml(room, kind, key) : ''}
     <div class="detail-meta">
       ${metaItem('Duración', room.duracion ? `⏱ ${escapeHtml(room.duracion)} min` : 'No disponible')}
-      ${metaItem('Jugadores', players ? `👥 ${escapeHtml(players)}` : 'No disponible')}
+      ${metaItem('Jugadores', players ? `👥 ${escapeHtml([players, room.visita_verificada?.nota_jugadores].filter(Boolean).join(' · '))}` : 'No disponible')}
       ${metaItem('Dificultad', room.dificultad ? escapeHtml(room.dificultad) : 'No disponible', dc(room.dificultad))}
       ${metaItem('Precio', price ? escapeHtml(price) : 'No disponible')}
       ${metaItem('Ubicación', location ? escapeHtml(location) : 'No disponible')}
@@ -11624,7 +11643,7 @@ function openDetail(kind, key, options = {}) {
     ${communityReviewsHtml(room, kind)}
     <div class="detail-actions">
       <button class="detail-link" type="button" onclick="copyDetailLink('${kind}','${jsString(key)}')">${kind === 'hechos' ? 'Copiar enlace review' : 'Copiar enlace'}</button>
-      ${room.web ? `<a class="detail-link" href="${room.web}" target="_blank">Ver web oficial</a>` : ''}
+      ${visitLinksHtml(room)}
       ${relatedScreamParkHtml(room)}
       <span class="detail-share-status"></span>
       ${kind === 'catalogo' ? `<span class="tag tag-muted">Catálogo</span>` : kind === 'hechos' ? `<span class="tag tag-feature">${room._arkkadiaCommunityReview ? 'Review Arkkadia' : 'Review grupo'}</span>` : `<span class="tag tag-feature">Pendiente</span>`}
