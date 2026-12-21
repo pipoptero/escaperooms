@@ -39,12 +39,23 @@
     return fold(roomValue(room, field, zone.level)) === fold(zone.value);
   }
 
+  function recommendationFit(room, count) {
+    if (room.abierto === false) return null;
+    if (!count) return 'any';
+    const min = number(roomValue(room, 'min_personas', 'minPlayers'));
+    const max = number(roomValue(room, 'max_personas', 'maxPlayers'));
+    if ((min && count < min) || (max && count > max)) return null;
+    if (room.id === 'virus') return 'children';
+    if (!(min > 0 && max >= min)) return 'unknown';
+    if (room.id === 'battlestar' || (room.max_personas_por_equipo > 0 && count > room.max_personas_por_equipo)) return 'split';
+    return room.max_personas_por_equipo > 0 || room.id === 'horror-asylum' ? 'single' : 'total';
+  }
+
   function playerCompatibility(room, players) {
     const min = number(roomValue(room, 'min_personas', 'minPlayers'));
     const max = number(roomValue(room, 'max_personas', 'maxPlayers'));
-    if (min !== null && players < min) return { eligible: false, known: true, min, max };
-    if (max !== null && players > max) return { eligible: false, known: true, min, max };
-    return { eligible: true, known: min !== null || max !== null, min, max };
+    const fit = recommendationFit(room, players);
+    return { eligible: !!fit, known: min > 0 && max >= min, min, max, fit };
   }
 
   function matchesExperience(room, experience) {
@@ -139,5 +150,5 @@
     return { candidates, proposals, requested: count, available: candidates.length };
   }
 
-  return { build, candidate, compactRoute, difficulty, distanceKm, matchesZone, playerCompatibility, scoreFor };
+  return { recommendationFit, build, candidate, compactRoute, difficulty, distanceKm, matchesZone, playerCompatibility, scoreFor };
 });

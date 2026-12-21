@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const source = require('node:fs').readFileSync(require.resolve('../index.html'), 'utf8');
 const catalog = require('../catalog.json').catalogo;
 const room = id => catalog.find(r => r.id === id);
-const scope = {communityOf: r => r.comunidad};
+const scope = {VaultRoutePlanner: require('../route-planner.js'), communityOf: r => r.comunidad};
 for (const name of ['normalizedKey','oneCatalogEdit','catalogRelevance','recommendationFit']) {
   const start = source.indexOf('function ' + name + '(');
   assert.ok(start > 0);
@@ -41,4 +41,26 @@ test('exact capacity, compulsory teams and unavailable rooms', () => {
   assert.equal(scope.recommendationFit({min_personas:6},5),null);
   assert.equal(scope.recommendationFit({abierto:false},0),null);
   assert.equal(fit('el-misterio-de-don-quijote',4),null);
+});
+
+test('shared availability and group limits, including routes', () => {
+  const planner = scope.VaultRoutePlanner;
+  const config = {zone:{level:'city',value:'Zaragoza'},players:2,count:3,priority:'recommended'};
+  const closed = catalog.filter(r => r.abierto === false);
+  assert.ok(closed.length >= 6);
+  for (const r of closed) {
+    assert.equal(planner.playerCompatibility(r, r.min_personas || 4).eligible,false);
+    assert.equal(scope.recommendationFit(r,0),null);
+  }
+  const routes = planner.build(catalog,config).proposals;
+  assert.ok(routes.length && routes.every(route => route.items.every(item => item.room.abierto !== false)));
+  for (const id of ['augustus-explorador','virus-party']) assert.equal(scope.recommendationFit(room(id),99),'total');
+  for (const n of [4,5,8,9,16,17,99]) {
+    for (const id of ['space-base-extermination','battlestar','horror-asylum','virus']) {
+      const r = room(id);
+      assert.equal(planner.playerCompatibility(r,n).eligible,!!scope.recommendationFit(r,n));
+    }
+  }
+  assert.equal(scope.recommendationFit(room('virus'),10),'children');
+  assert.equal(scope.recommendationFit(room('virus'),11),null);
 });

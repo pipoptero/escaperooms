@@ -1497,7 +1497,77 @@ def reviews_index_page(rooms):
 """
 
 
+RANKING_DESTINATIONS = {
+    "las_reliquias_de_judy": "las-reliquias-de-judy-692401",
+    "operacion_diamante": "operacion-diamante-719561",
+    "los_anos_oscuros": "los-anos-oscuros-200891",
+    "el_ultimo_caso_de_max_malone": "el-ultimo-caso-de-max-malone-castellon-de-la-plana",
+    "the_exam": "abduction3-the-exam",
+    "la_entrevista": "la-entrevista-mataro",
+    "el_loco": "el-loco-la-triologia-del-tarot",
+    "la_piedra_filosofal": "la-piedra-filosofal-gijon",
+    "el_manicomio": "manicomio",
+    "el_legado_de_verne": "el-legado-de-verne-954741",
+    "el_monasterio": "el-monasterio-610311",
+    "la_cabana": "la-cabana-889251",
+    "matadero": "matadero-madrid",
+    "bunker": "in-out-escape-room",
+    "crisys": "crisys-rivas-vaciamadrid",
+    "el_gran_golpe": "el-gran-golpe-529701",
+    "la_herencia": "la-herencia-988601",
+    "celda": "celda-612431",
+    "el_canibal": "el-canibal-sevilla",
+    "el_laberinto_de_harry": "el-laberinto-de-harry-996931",
+    "la_caida_del_regimen": "la-caida-del-regimen-valencia",
+    "el_tesoro_de_amaro_pargo": "el-tesoro-de-amaro-pargo-sevilla",
+    "la_torre_de_babel": "la-torre-de-babel-sabadell",
+    "el_orfanato": "el-orfanato-sevilla",
+    "abduction_radio": "radio",
+    "sherlock_holmes": "sherlock-holmes-831511",
+    "la_fuga": "la-fuga-849171",
+    "la_casa_en_piezas": "la-casa-en-piezas-797301",
+    "origen": "origen-santiago-de-compostela",
+    "escuela_de_magia": "escuela-de-magia-playa-de-las-americas",
+    "el_ultimo_vikingo": "el-ultimo-vikingo-41811",
+    "pesadillas": "pesadillas-827641",
+    "el_rescate": "el-rescate-alicante",
+    "el_templo_perdido": "el-templo-perdido-512011",
+    "atlantis": "atlantis-165601",
+    "la_purga": "la-purga-valencia",
+    "jumanji": "jumanji-playa-de-las-americas",
+    "la_maldicion_de_amy_rosse": "la-maldicion-de-amy-rosse-villaviciosa-de-odon",
+    "la_reina_roja": "la-reina-roja-203441",
+    "alkatraz_classic": "alkatraz-classic-santiago-de-compostela",
+    "la_maquina_del_tiempo": "la-maquina-del-tiempo-227711",
+    "alkatraz_medieval": "alkatraz-medieval-santiago-de-compostela",
+    "white_black": "white-black-977431",
+    "desmadre_en_las_vegas": "desmadre-en-las-vegas-vitoria-gasteiz",
+    "la_fuga_de_casanova": "la-fuga-de-casanova-667621",
+    "heroes": "heroes-576521",
+    "el_asesino_de_keylock_city": "el-asesino-de-keylock-city-a-coruna",
+    "saw_experience": "saw-experience-barcelona",
+    "venganza": "venganza-alicante",
+    "mafia": "mafia-the-game",
+}
+
+
+def ranking_destination(item, catalog):
+    # Historical rating keys can be the slug of a different operator.
+    # Only navigation uses this mapping. Never transfer ratings between IDs.
+    target_id = RANKING_DESTINATIONS.get(item["key"])
+    if not target_id:
+        return item["room"]
+    target = catalog[target_id]
+    source = item["rating"].get("room") or {}
+    for field in ("nombre", "empresa", "ciudad"):
+        expected = slugify(source.get(field) or "")
+        if expected and expected != slugify(target.get(field) or ""):
+            raise ValueError(f"Conflicting ranking destination: {target_id} ({field})")
+    return target
+
+
 def ranking_index_page(rows):
+    catalog = {room["id"]: room for room in catalog_rooms()}
     top_rows = rows
     canonical = site_url("/ranking/")
     description = "Ranking ponderado de escape rooms en España según fuentes externas, comunidad y premios recopilados por The Vault Escape."
@@ -1509,9 +1579,10 @@ def ranking_index_page(rows):
         room = item["room"]
         rating = item["rating"]
         name = canonical_room_name(room) or "Escape room"
-        url = site_url(f"/salas/{seo_room_url_slug(room)}/")
+        destination = ranking_destination(item, catalog)
+        url = site_url(f"/salas/{seo_room_url_slug(destination)}/")
         score = decimal(rating.get("display_score", rating.get("global_score")))
-        location = room_location(room)
+        location = room_location(destination)
         items.append(
             f'<a class="rank-link" href="{escape(url)}">'
             f'<span class="pos">#{idx}</span><strong>{escape(name)}</strong>'
@@ -1999,7 +2070,10 @@ def visit_links(room):
     address = text(room.get("direccion"))
     links = []
     if web.startswith("https://") and web == room.get("fuente_url"):
-        links.append(("Reservar", web + "#" + quote(anchor, safe="")) if anchor else ("Web oficial", web))
+        if visit.get("reserva_directa"):
+            links.append(("Reservar", web))
+        else:
+            links.append(("Reservar", web + "#" + quote(anchor, safe="")) if anchor else ("Web oficial", web))
     if address:
         links.append(("Cómo llegar", "https://www.google.com/maps/dir/?api=1&destination=" + quote(address, safe="")))
     return "".join(f'<a class="btn secondary" href="{escape(url)}" target="_blank" rel="noopener noreferrer">{label}</a>' for label, url in links)
@@ -2015,7 +2089,7 @@ def room_facts(room, location_data):
         ("Comunidad", canonical_region(room.get("comunidad"))),
         ("Dirección", text(location_data.get("address")) or text(room.get("direccion"))),
         ("Duración", f'{text(room.get("duracion"))} minutos' if text(room.get("duracion")) else ""),
-        ("Jugadores", " · ".join(filter(None, (room_players(room), (room.get("visita_verificada") or {}).get("nota_jugadores"))))),
+        ("Jugadores", " · ".join(filter(None, (room_players(room) if not (room.get("visita_verificada") or {}).get("aforo_por_modalidad") else "", (room.get("visita_verificada") or {}).get("nota_jugadores"))))),
         ("Precio orientativo", room_price(room)),
         ("Dificultad", text(room.get("dificultad"))),
         ("Temática", text(room.get("tematica")) or text(room.get("tipo"))),
@@ -2079,7 +2153,8 @@ def room_page(item, position, location_links=None, review_slugs=None, videos_dat
     company = canonical_room_company(room)
     slug = seo_room_url_slug(room)
     canonical = site_url(f"/salas/{slug}/")
-    app_link = site_url(f"/#room/{app_hash_key(room)}")
+    app_id = room.get("id") if room.get("id") in RANKING_DESTINATIONS.values() or room.get("id") == "virus-559841" else app_hash_key(room)
+    app_link = site_url(f"/#room/{app_id}")
     score = decimal(rating.get("display_score", rating.get("global_score")))
     has_score = score > 0
     vault_score = decimal(room.get("valoracion"))

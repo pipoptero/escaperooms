@@ -2136,8 +2136,8 @@
       <button class="tab" id="tab-scream" onclick="switchTab('scream-parks')"><img class="tab-icon" src="images/navigation/scream-parks.png" alt="">Scream Parks</button>
       <button class="tab" id="tab-hecho" onclick="switchTab('hechos')"><img class="tab-icon" src="images/navigation/reviews-tab.png" alt="">Reviews <span class="count-badge" id="badge-hecho">43</span></button>
       <button class="tab" id="tab-rank" onclick="switchTab('ranking')"><img class="tab-icon" src="images/navigation/ranking.png" alt="">Ranking</button>
-      <button class="tab auth-tab" id="tab-pend" onclick="switchTab('pendientes')" style="display:none"><img class="tab-icon" src="images/navigation/pendientes.png" alt="">Pendientes <span class="count-badge" id="badge-pend">0</span></button>
-      <button class="tab auth-tab" id="tab-mine" onclick="switchTab('mis-hechos')" style="display:none"><img class="tab-icon" src="images/navigation/hechos.png" alt="">Hechos <span class="count-badge" id="badge-mine">0</span></button>
+      <button class="tab auth-tab" id="tab-pend" onclick="switchTab('pendientes')" style="display:none"><img loading="lazy" class="tab-icon" src="images/navigation/pendientes.png" alt="">Pendientes <span class="count-badge" id="badge-pend">0</span></button>
+      <button class="tab auth-tab" id="tab-mine" onclick="switchTab('mis-hechos')" style="display:none"><img loading="lazy" class="tab-icon" src="images/navigation/hechos.png" alt="">Hechos <span class="count-badge" id="badge-mine">0</span></button>
     </div>
   </nav>
   <div class="mobile-user-shortcuts auth-only" id="mobile-user-shortcuts" style="display:none" role="group" aria-label="Mis salas">
@@ -2308,7 +2308,7 @@
       <div class="mobile-filter-summary" id="mobile-filter-summary-cat">Sin filtros activos</div>
       <div class="filters">
         <span class="filter-label">Buscar:</span>
-        <input type="text" class="filter-input" id="search-cat" placeholder="🔍  Nombre, empresa, ciudad..." oninput="renderCatalogoDesdeInicio()">
+        <input type="text" class="filter-input" id="search-cat" aria-label="Buscar por nombre, empresa o ciudad" placeholder="🔍  Nombre, empresa, ciudad..." oninput="renderCatalogoDesdeInicio()">
         <select class="filter-select" id="filter-comunidad-cat" onchange="updateGeoFilters('cat');renderCatalogoDesdeInicio()"><option value="">Comunidad autónoma</option></select>
         <select class="filter-select" id="filter-prov-cat" onchange="updateGeoFilters('cat');renderCatalogoDesdeInicio()"><option value="">Provincia</option></select>
         <select class="filter-select" id="filter-ciudad-cat" onchange="updateGeoFilters('cat');renderCatalogoDesdeInicio()"><option value="">Ciudad</option></select>
@@ -2340,7 +2340,7 @@
       </div>
       <div class="divider-line"></div>
       <div class="catalog-result-row">
-        <div class="result-info" id="result-info-cat"></div>
+        <div class="result-info" id="result-info-cat" role="status" aria-live="polite" aria-atomic="true"></div>
         <div class="catalog-more" id="catalog-more-top"></div>
       </div>
       <div class="rooms-grid" id="grid-catalogo"></div>
@@ -2371,7 +2371,7 @@
     </div>
   </footer>
 
-<button class="assistant-toggle" id="assistant-toggle" type="button" onclick="toggleAssistant()" title="Recomendador">🧭</button>
+<button class="assistant-toggle" id="assistant-toggle" aria-controls="assistant-panel" aria-expanded="false" aria-label="Recomendador" type="button" onclick="toggleAssistant()" title="Recomendador">🧭</button>
 <div class="assistant-panel" id="assistant-panel" aria-hidden="true">
   <div class="assistant-head">
     <div class="assistant-title">Recomendador</div>
@@ -2524,7 +2524,7 @@
 </div>
 <script src="firebase-config.js?v=53"></script>
 <script src="room-state.js"></script>
-<script src="route-planner.js"></script>
+<script src="route-planner.js?v=capacity-2"></script>
 <script src="saved-routes.js"></script>
 <script src="public-profile.js"></script>
 <script src="public-profile-firebase.js"></script>
@@ -3045,6 +3045,7 @@ function catalogRoomFor(room) {
 }
 function roomImageSrc(room, withLocalFallback = true) {
   if (room?.imagen) return room.imagen;
+  if (room?.id && catalogHomonym(room)) return CATALOGO.find(c => c.id === room.id)?.imagen || '';
   const catalogRoom = catalogRoomFor(room || {});
   if (catalogRoom?.imagen) return catalogRoom.imagen;
   return '';
@@ -4650,7 +4651,14 @@ function exactLocationForRoom(room) {
     const lon = Number(entry?.lon);
     return Number.isFinite(lat) && Number.isFinite(lon) ? { ...entry, lat, lon } : null;
   };
-  if (room?.solo_id_catalogo) return locationForKey(room.id);
+  if (room?.solo_id_catalogo || catalogHomonym(room)) {
+    const target = mapCatalogRoomFor(room);
+    if (!target || !target.ciudad) return null;
+    const entry = ROOM_LOCATIONS[target.id] || ROOM_LOCATIONS[slugify(target.id)];
+    if (!entry || normalizedKey(entry.city) !== normalizedKey(target.ciudad)) return null;
+    const lat = Number(entry.lat), lon = Number(entry.lon);
+    return entry.lat != null && entry.lon != null && Number.isFinite(lat) && Number.isFinite(lon) ? {...entry, lat, lon} : null;
+  }
   const directKey = slugify(room?.id || '');
 
   // Los estados personales y de grupo pueden conservar IDs antiguos. Cuando
@@ -4739,7 +4747,32 @@ function projectMapPoint(coord) {
   return { x: Math.max(5, Math.min(95, x)), y: Math.max(5, Math.min(94, y)) };
 }
 
+let homonymCatalog;
+let homonymNames;
+function catalogHomonym(room) {
+  if (homonymCatalog !== CATALOGO) {
+    const seen = new Set();
+    homonymNames = new Set();
+    for (const entry of CATALOGO) {
+      const name = normalizedKey(entry.nombre);
+      if (seen.has(name)) homonymNames.add(name);
+      seen.add(name);
+    }
+    homonymCatalog = CATALOGO;
+  }
+  return homonymNames.has(normalizedKey(room?.nombre));
+}
+
 function mapCatalogRoomFor(room, rawKey = '') {
+  const stable = CATALOGO.find(r => r.id && r.id === room?.id);
+  if (stable && (!room.empresa || normalizedKey(stable.empresa) === normalizedKey(room.empresa))
+      && (!room.ciudad || normalizedKey(stable.ciudad) === normalizedKey(room.ciudad))) return stable;
+  if (catalogHomonym(room)) {
+    const matches = CATALOGO.filter(r => normalizedKey(r.nombre) === normalizedKey(room.nombre)
+      && room.empresa && normalizedKey(r.empresa) === normalizedKey(room.empresa)
+      && (!room.ciudad || normalizedKey(r.ciudad) === normalizedKey(room.ciudad)));
+    return matches.length === 1 ? matches[0] : null;
+  }
   const direct = catalogRoomForReview(room) || findRoomByUserKey(rawKey);
   if (direct) return direct;
   const web = normalizedKey(String(room?.web || '').replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, ''));
@@ -4826,7 +4859,8 @@ function escapistMapRoomItems() {
   const ensure = (rawKey, sourceRoom) => {
     const catalogRoom = mapCatalogRoomFor(sourceRoom, rawKey);
     const room = catalogRoom ? { ...sourceRoom, ...catalogRoom } : sourceRoom;
-    const identities = [...new Set([
+    if (catalogHomonym(room) && !catalogRoom) return null;
+    const identities = catalogHomonym(room) ? [catalogRoom.id] : [...new Set([
       rawKey,
       userRoomKey(room),
       roomKey(room),
@@ -7794,7 +7828,7 @@ function routePlannerConfigFromForm() {
 function routePlannerReliableLocation(room) {
   const directKeys = [room?.id, slugify(room?.id || ''), String(room?.id || '').replace(/-/g, '_')].filter(Boolean);
   const direct = directKeys.map(key => ROOM_LOCATIONS[String(key).toLowerCase()]).find(Boolean);
-  const location = direct && Number.isFinite(Number(direct.lat)) && Number.isFinite(Number(direct.lon))
+  const location = !catalogHomonym(room) && direct && Number.isFinite(Number(direct.lat)) && Number.isFinite(Number(direct.lon))
     ? { ...direct, lat: Number(direct.lat), lon: Number(direct.lon) }
     : exactLocationForRoom(room);
   if (!location) return null;
@@ -7895,7 +7929,7 @@ function routePlannerReason(item, config) {
   if (item.state.scopePending) reasons.push(config.scope ? 'Ya está pendiente para el grupo' : 'Ya está en tus pendientes');
   if (item.rating) reasons.push(`Índice global ${item.rating.toFixed(1)}`);
   if (!item.state.scopeDone) reasons.push(config.scope ? 'No consta como hecha por el grupo' : 'No la has hecho');
-  if (item.players.known) reasons.push(`admite ${config.players} jugadores`);
+  reasons.unshift(capacityReason(item.room, item.players.fit));
   return reasons.slice(0, 3).join(' · ') || 'Compatible con los filtros elegidos';
 }
 
@@ -7910,7 +7944,7 @@ function routePlannerCardHtml(item, config, startMinutes) {
   const key = jsString(room.id || roomKey(room));
   const pending = item.state.scopePending;
   const location = item.coord?.address || [room.ciudad, room.provincia].filter(Boolean).join(' · ') || 'Ubicación sin completar';
-  const players = [room.min_personas, room.max_personas].filter(value => value !== null && value !== undefined && value !== '').join('–');
+  const players = playerLabel(room);
   const cover = room.imagen ? `<img class="route-room-cover" src="${escapeHtml(versionedLocalAsset(room.imagen))}" alt="Portada de ${escapeHtml(room.nombre || 'escape room')}" loading="lazy" onerror="this.outerHTML='<span class=&quot;route-room-cover-fallback&quot;>?</span>'">` : `<span class="route-room-cover-fallback">${escapeHtml(String(room.nombre || '?').slice(0,1))}</span>`;
   return `<article class="route-room-card">${cover}<div><span class="route-time">${routePlannerClock(startMinutes)} · ${duration} min</span><div class="route-room-name">${escapeHtml(room.nombre || 'Escape room')}</div><div class="route-room-company">${escapeHtml(room.empresa || 'Empresa sin completar')}</div><div class="route-room-meta">${escapeHtml(location)} · ${players ? `${escapeHtml(players)} jugadores` : 'jugadores sin dato'}<br>${item.rating ? `★ ${item.rating.toFixed(1)} global` : 'sin índice global'} · ${escapeHtml(room.dificultad || 'dificultad sin dato')} · ${room.terror === true ? 'terror' : room.terror === false ? 'sin terror' : 'terror sin dato'}${pending ? `<br>${config.scope ? 'pendiente del grupo' : 'pendiente personal'}` : ''}</div><div class="route-room-reason">${escapeHtml(routePlannerReason(item, config))}</div><div class="route-room-actions"><button class="auth-btn secondary" type="button" onclick="openRoutePlannerRoom('${key}')">Ver sala</button><button class="auth-btn ${pending ? 'secondary' : ''}" type="button" onclick="toggleRoutePlannerPending('${key}')" ${item.state.scopeDone ? 'disabled' : ''}>${pending ? 'Quitar pendiente' : 'Marcar pendiente'}</button></div></div></article>`;
 }
@@ -7922,7 +7956,7 @@ function routePlannerProposalHtml(route, config) {
     clock += (parsePositiveMinutes(item.room.duracion) || 60) + 30;
     return html;
   }).join('');
-  const distance = Number.isFinite(route.distanceKm)
+  const distance = route.items.every(item => item.coord) && Number.isFinite(route.distanceKm)
     ? route.distanceKm < .05 ? ' · misma ubicación registrada' : ` · ${route.distanceKm.toFixed(1)} km en línea recta entre salas`
     : '';
   const canSave = !config.scope || USER_GROUPS[config.scope]?.role === 'owner';
@@ -8123,27 +8157,40 @@ function showSavedRouteModal(title, kicker, html) {
   requestAnimationFrame(() => modal.querySelector('button,input,select')?.focus());
 }
 
+function routeOption(room) {
+  return [room.nombre, room.empresa, room.ciudad, catalogHomonym(room) ? room.id : ''].filter(Boolean).join(' · ');
+}
+
 function savedRouteMapHtml(route) {
   const rooms = savedRouteRoomIds(route).map(savedRouteCatalogRoom);
-  if (!rooms.length || rooms.some(room => !room || !routePlannerReliableLocation(room))) return '';
-  return '<div class="route-planner-label" style="margin-top:16px">Recorrido orientativo</div><div class="saved-route-map" id="saved-route-map" aria-label="Mapa de las salas de la ruta"></div>';
+  if (!rooms.length) return '';
+  const missing = rooms.map((room, i) => room && routePlannerReliableLocation(room) ? '' :
+    `${i + 1}. ${escapeHtml(room?.nombre || 'Sala sin identificar')}`).filter(Boolean);
+  const label = missing.length ? 'Sin ubicación confirmada: ' + missing.join(' · ') : 'Recorrido orientativo';
+  const map = missing.length === rooms.length ? '' : '<div class="saved-route-map" id="saved-route-map" aria-label="Mapa de las salas de la ruta"></div>';
+  return `<div class="route-planner-label" style="margin-top:16px">${label}</div>${map}`;
 }
 
 async function initSavedRouteMap(route) {
   const node = document.getElementById('saved-route-map');
   if (!node) return;
-  const points = savedRouteRoomIds(route).map(savedRouteCatalogRoom).map(room => ({ room, coord: routePlannerReliableLocation(room) }));
-  if (points.some(item => !item.coord)) return;
+  const points = savedRouteRoomIds(route).map(savedRouteCatalogRoom).map(room => ({ room, coord: room && routePlannerReliableLocation(room) }));
+  if (!points.some(item => item.coord)) return;
   await ensureLeafletAssets();
   if (!node.isConnected) return;
   SAVED_ROUTE_MAP = L.map(node, { zoomControl: true, scrollWheelZoom: false, tap: true });
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(SAVED_ROUTE_MAP);
-  const latLngs = points.map((item,index) => {
-    const latLng = [item.coord.lat,item.coord.lon];
-    L.marker(latLng).addTo(SAVED_ROUTE_MAP).bindPopup(`${index + 1}. ${escapeHtml(item.room.nombre || '')}`);
-    return latLng;
+  const pins = new Map(), latLngs = [];
+  points.forEach(({coord, room}, index) => {
+    if (!coord) return;
+    const pair = [coord.lat, coord.lon];
+    latLngs.push(pair);
+    const key = pair.join(',');
+    if (!pins.has(key)) pins.set(key, {pair, labels: []});
+    pins.get(key).labels.push(`${index + 1}. ${escapeHtml(room.nombre || '')}`);
   });
-  if (latLngs.length > 1) L.polyline(latLngs, { color: '#7dbb3f', weight: 3 }).addTo(SAVED_ROUTE_MAP);
+  for (const pin of pins.values()) L.marker(pin.pair).addTo(SAVED_ROUTE_MAP).bindPopup(pin.labels.join('<br>'));
+  if (latLngs.length === points.length && pins.size > 1) L.polyline(latLngs, { color: '#7dbb3f', weight: 3 }).addTo(SAVED_ROUTE_MAP);
   SAVED_ROUTE_MAP.fitBounds(L.latLngBounds(latLngs).pad(.2), { maxZoom: 15 });
 }
 
@@ -8158,7 +8205,7 @@ function savedRouteDetailRoomHtml(route, id, index, canEdit, state) {
 function savedRouteDetailHtml(route, canEdit) {
   const progress = savedRouteProgress(route);
   const stateById = Object.fromEntries(progress.rooms.map(item => [item.roomId,item]));
-  const options = CATALOGO.slice().sort((a,b) => String(a.nombre || '').localeCompare(String(b.nombre || ''),'es')).map(room => `<option value="${escapeHtml(`${room.nombre} · ${room.empresa || ''}`)}"></option>`).join('');
+  const options = CATALOGO.slice().sort((a,b) => String(a.nombre || '').localeCompare(String(b.nombre || ''),'es')).map(room => `<option value="${escapeHtml(routeOption(room))}"></option>`).join('');
   return `<div class="saved-route-form"><div class="route-planner-field wide"><label for="saved-route-edit-name">Nombre</label><input class="profile-input" id="saved-route-edit-name" maxlength="80" value="${escapeHtml(route.name)}" ${canEdit ? '' : 'disabled'}></div><div class="route-planner-field"><label for="saved-route-edit-date">Fecha prevista</label><input class="profile-input" id="saved-route-edit-date" type="date" value="${route.plannedDate ? new Date(route.plannedDate).toISOString().slice(0,10) : ''}" ${canEdit ? '' : 'disabled'}></div><div class="route-planner-field"><label>Ámbito</label><div class="profile-input">${escapeHtml(savedRouteScopeLabel(route))}</div></div><div class="route-planner-field wide"><label for="saved-route-edit-description">Descripción</label><textarea class="profile-textarea" id="saved-route-edit-description" maxlength="400" ${canEdit ? '' : 'disabled'}>${escapeHtml(route.description || '')}</textarea></div></div><div class="saved-route-progress"><span style="width:${progress.percent}%"></span></div><div class="saved-route-meta">${progress.completed} / ${progress.target} completadas · ${progress.percent}%${route.scope === 'group' ? ` · ${routePlannerActiveMembers(route.groupId)} miembros activos` : ''}</div>${route.scope === 'group' ? `<div class="saved-route-meta">Miembros: ${escapeHtml(savedRouteMembersLabel(route) || 'Sin miembros cargados')}</div>` : ''}${canEdit ? `<div class="saved-route-actions"><button class="auth-btn" type="button" onclick="updateSavedRouteMetadata()">Guardar cambios</button><button class="auth-btn secondary" type="button" onclick="deleteSavedRoute()">Eliminar ruta</button></div><div class="saved-route-form"><div class="route-planner-field wide"><label for="saved-route-add-room">Añadir sala del catálogo</label><input class="profile-input" id="saved-route-add-room" list="saved-route-room-options" placeholder="Escribe nombre o empresa"><datalist id="saved-route-room-options">${options}</datalist></div><div class="saved-route-actions"><button class="auth-btn secondary" type="button" onclick="addSavedRouteRoom()">Añadir sala</button></div></div>` : ''}<div class="saved-route-detail-list">${savedRouteRoomIds(route).map((id,index) => savedRouteDetailRoomHtml(route,id,index,canEdit,stateById[id] || {})).join('')}</div>${savedRouteMapHtml(route)}<div class="profile-status-msg" id="saved-route-status"></div>`;
 }
 
@@ -8255,7 +8302,8 @@ async function removeSavedRouteRoom(id) {
 
 async function addSavedRouteRoom() {
   const value = String(document.getElementById('saved-route-add-room')?.value || '').trim();
-  const room = CATALOGO.find(item => `${item.nombre} · ${item.empresa || ''}` === value) || CATALOGO.find(item => String(item.id) === value);
+  const matches = CATALOGO.filter(item => routeOption(item) === value);
+  const room = matches.length === 1 ? matches[0] : null;
   if (!room) return alert('Selecciona una sala exacta del catálogo.');
   try { await replaceActiveSavedRoute(VaultSavedRoutes.addRoom(savedRouteRoomIds(SAVED_ROUTE_ACTIVE.route), String(room.id))); }
   catch (error) { alert(`No se pudo añadir la sala. ${error.message}`); }
@@ -10070,7 +10118,7 @@ function vaultLatestReviewsHtml() {
       const name = `${entry?.name || review.entityId} ${review.seasonId.slice(-4)}`;
       const image = entry?.images?.[0] || 'images/brand/the-vault-round-logo.jpg';
       return `<button class="vault-latest-card" type="button" aria-label="Abrir review de ${escapeHtml(name)}" onclick="openScreamEditorialReview('${review.seasonId}')">
-        <div class="vault-latest-img"><img src="${escapeHtml(versionedLocalAsset(image))}" alt="" width="78" height="104" loading="lazy" onerror="this.onerror=null;this.src='images/brand/the-vault-round-logo.jpg'"></div>
+        <div class="vault-latest-img"><img src="${escapeHtml(image)}" alt="" width="78" height="104" loading="lazy" onerror="this.onerror=null;this.src='images/brand/the-vault-round-logo.jpg'"></div>
         <div><div class="vault-latest-kicker">Review The Vault · Scream Park</div><div class="vault-latest-name">${escapeHtml(name)}</div>
         <div class="vault-latest-meta">${escapeHtml([entry?.city, entry?.province].filter(Boolean).join(' · ') || 'Scream Park')}</div></div></button>`;
     }
@@ -10112,7 +10160,7 @@ function syncNavigationForAuth() {
   });
   const pendTab = document.getElementById('tab-pend');
   if (pendTab) {
-    pendTab.innerHTML = `<img class="tab-icon" src="${versionedLocalAsset('images/navigation/pendientes.png')}" alt="">Pendientes <span class="count-badge" id="badge-pend">${personalPendingRooms().length}</span>`;
+    pendTab.innerHTML = `<img loading="lazy" class="tab-icon" src="${versionedLocalAsset('images/navigation/pendientes.png')}" alt="">Pendientes <span class="count-badge" id="badge-pend">${personalPendingRooms().length}</span>`;
   }
   if (!signed) {
     showOnlyFavs = false;
@@ -10349,11 +10397,21 @@ function showMoreCatalogo() {
   renderCatalogo();
 }
 
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.querySelector('#assistant-panel.open') &&
+      !document.querySelector('#detail-modal.open, #route-planner-modal.open, #saved-route-modal.open')) {
+    toggleAssistant(false);
+  }
+});
+
 function toggleAssistant(force) {
   const panel = document.getElementById('assistant-panel');
   const open = force === undefined ? !panel.classList.contains('open') : !!force;
   panel.classList.toggle('open', open);
   panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+  const toggle = document.getElementById('assistant-toggle');
+  toggle.setAttribute('aria-expanded', String(open));
+  (open ? document.getElementById('assistant-place') : toggle).focus({preventScroll: true});
   if (open && !panel.dataset.ready) {
     recommendRooms();
     panel.dataset.ready = '1';
@@ -10399,20 +10457,19 @@ function recommendationScore(room, query) {
 }
 
 function recommendationFit(room, count) {
-  if (room.abierto === false) return null;
-  if (!count) return 'any';
-  const min = Number(room.min_personas);
-  const max = Number(room.max_personas);
-  if (count < min || (max > 0 && count > max)) return null;
-  if (!(min > 0 && max >= min)) return 'unknown';
-  if (room.id === 'battlestar' || (room.max_personas_por_equipo > 0 && count > room.max_personas_por_equipo)) return 'split';
-  return 'single';
+  return VaultRoutePlanner.recommendationFit(room, count);
+}
+
+function capacityReason(room, fit) {
+  if (room.id === 'virus') return '8–12 años · Familias hasta 5 · Solo niños hasta 10';
+  if (fit === 'unknown') return 'Aforo sin confirmar';
+  if (fit === 'split') return room.id === 'battlestar' ? 'En dos equipos' : 'Equipos de hasta ' + room.max_personas_por_equipo;
+  if (fit === 'total') return 'Aforo total · Consultad el reparto';
+  return fit === 'single' ? 'En un equipo' : '';
 }
 
 function recommendationCard(room, fit) {
-  const reason = fit === 'unknown' ? 'Aforo sin confirmar'
-    : fit === 'split' ? (room.id === 'battlestar' ? 'En dos equipos' : 'Equipos de hasta ' + room.max_personas_por_equipo)
-    : fit === 'single' ? 'En un equipo' : '';
+  const reason = capacityReason(room, fit);
   const key = jsString(roomKey(room));
   const rating = displayRating(room);
   const players = playerLabel(room);
@@ -10465,7 +10522,7 @@ function recommendRooms() {
     .map(room => ({ room, score: recommendationScore(room, query) }))
     .sort((a, b) => b.score - a.score);
 
-  const groups = {any: [], single: [], split: [], unknown: []};
+  const groups = {any: [], single: [], total: [], children: [], split: [], unknown: []};
   for (const {room} of results) {
     const fit = recommendationFit(room, players);
     if (groups[fit].length < (fit === 'unknown' ? 2 : 6)) groups[fit].push(recommendationCard(room, fit));
@@ -10473,7 +10530,8 @@ function recommendRooms() {
   const groupHtml = (items, title) => items.length
     ? `<div class="assistant-intro">${title}</div>` + items.join('') : '';
   resultsEl.innerHTML = results.length
-    ? groups.any.join('') + groups.single.join('')
+    ? groups.any.join('') + groups.single.join('') + groups.total.join('')
+      + groupHtml(groups.children, 'Solo para grupos infantiles o familias con niños de 8 a 12 años')
       + groupHtml(groups.split, 'Solo si dividís el grupo')
       + groupHtml(groups.unknown, 'Consultad el aforo antes de reservar')
     : '<div class="assistant-empty">No he encontrado salas con esos criterios. Prueba ampliando zona, estilo, premios o estado.</div>';
@@ -11030,7 +11088,7 @@ function detailRefForRoom(room, order = ['catalogo', 'pendientes', 'hechos']) {
 }
 
 function detailHashFor(kind, room) {
-  if (kind === 'catalogo' && room.solo_id_catalogo) return 'room/' + encodeURIComponent(room.id);
+  if (kind === 'catalogo' && room.id && (room.solo_id_catalogo || catalogHomonym(room))) return 'room/' + encodeURIComponent(room.id);
   const key = userRoomKey(room).replace(/_/g, '-');
   if (!key) return '';
   return `${kind === 'hechos' ? 'review' : 'room'}/${encodeURIComponent(key)}`;
@@ -11157,7 +11215,7 @@ function findDeepLinkTarget(type, key) {
     const review = reviewRooms().find(byUserKey);
     return review ? { kind: 'hechos', key: roomKey(review) } : null;
   }
-  const catalog = CATALOGO.find(r => r.solo_id_catalogo && r.id === key) || CATALOGO.find(byUserKey);
+  const catalog = CATALOGO.find(r => r.id && slugify(r.id) === key) || CATALOGO.find(byUserKey);
   if (catalog) return { kind: 'catalogo', key: roomKey(catalog) };
   const review = reviewRooms().find(byUserKey);
   if (review) return { kind: 'hechos', key: roomKey(review) };
@@ -11637,7 +11695,7 @@ function visitLinksHtml(room) {
   if (visit) {
     if (room.web?.startsWith('https://') && room.web === room.fuente_url) {
       const anchor = visit.ancla_reserva;
-      add(anchor ? 'Reservar' : 'Web oficial', anchor ? room.web + '#' + encodeURIComponent(anchor) : room.web);
+      add(anchor || visit.reserva_directa ? 'Reservar' : 'Web oficial', anchor ? room.web + '#' + encodeURIComponent(anchor) : room.web);
     }
     if (room.direccion?.trim()) add('Cómo llegar', 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(room.direccion.trim()));
   } else if (room.web && /^https?:\/\//i.test(room.web)) {
