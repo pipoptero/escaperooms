@@ -12625,6 +12625,7 @@ function detailScoreComparisonHtml(room) {
 
 // Ranking global: fuentes externas + reviews The Vault.
 function externalRatingForRoom(room) {
+  if (room.clave_valoracion) return EXTERNAL_RATINGS[room.clave_valoracion] || null;
   const keys = new Set(roomVoteKeys(room));
   reviewIdentityKeys(room).forEach(key => reviewCacheKeysForSlug(key).forEach(aliasKey => keys.add(aliasKey)));
   const merged = { sources: {} };

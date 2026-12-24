@@ -430,6 +430,18 @@ class PendingModalTest(unittest.TestCase):
         self.assertEqual(page.locator('#vault-stat-reviews').text_content(), str(self.review_count))
         expect(page.get_by_text('Modo de consulta disponible')).to_be_hidden()
 
+    def test_sherlock_rating_sources(self):
+        page = self.page_for()
+        rows = page.evaluate("""() => ['sherlock-holmes', 'sherlock-holmes-831511'].map(id => {
+          const room = CATALOGO.find(r => r.id === id);
+          const rating = globalRatingForRoom(room);
+          return [room.empresa, rating.sources.map(s => [s.id, s.votes]).sort(), rating.awardCount];
+        })""")
+        self.assertEqual(rows, [
+            ['Maximum Escape', [['ocioterror', 0], ['todoescaperooms', 20]], 0],
+            ['Secretorum', [['todoescaperooms', 34]], 1],
+        ])
+
     def test_catalog_navigation_relevance_and_recommendation_reset(self):
         page = self.page_for()
         page.set_viewport_size({"width": 1440, "height": 900})
