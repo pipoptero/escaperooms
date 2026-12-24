@@ -491,7 +491,7 @@
   }
 
   /* ── FAV BUTTON ── */
-  .fav-btn{background:transparent;border:none;padding:0;cursor:pointer;line-height:1;transition:all .2s;flex-shrink:0;color:var(--border);display:flex;flex-direction:column;align-items:center;gap:2px;}
+  .fav-btn{min-width:40px;min-height:40px;background:transparent;border:none;padding:0;cursor:pointer;line-height:1;transition:all .2s;flex-shrink:0;color:var(--border);display:flex;flex-direction:column;align-items:center;gap:2px;}
   .fav-btn:hover{transform:scale(1.1);}
   .fav-btn:hover .fav-heart{color:rgba(230,57,70,.7);}
   .fav-btn.active .fav-heart{color:var(--red);animation:pop .25s ease;}
@@ -2131,13 +2131,13 @@
 
   <nav class="main-tabs-shell" aria-label="Secciones principales">
     <div class="tabs-container" id="main-tabs">
-      <button class="tab active" id="tab-vault" aria-current="page" onclick="switchTab('thevault')"><img class="tab-icon" src="images/navigation/progreso.png" alt="">The Vault</button>
-      <button class="tab" id="tab-cat" onclick="switchTab('catalogo')"><img class="tab-icon" src="images/navigation/catalogo.png" alt="">Escapes <span class="count-badge" id="badge-cat">1763</span></button>
-      <button class="tab" id="tab-scream" onclick="switchTab('scream-parks')"><img class="tab-icon" src="images/navigation/scream-parks.png" alt="">Scream Parks</button>
-      <button class="tab" id="tab-hecho" onclick="switchTab('hechos')"><img class="tab-icon" src="images/navigation/reviews-tab.png" alt="">Reviews <span class="count-badge" id="badge-hecho">43</span></button>
-      <button class="tab" id="tab-rank" onclick="switchTab('ranking')"><img class="tab-icon" src="images/navigation/ranking.png" alt="">Ranking</button>
-      <button class="tab auth-tab" id="tab-pend" onclick="switchTab('pendientes')" style="display:none"><img loading="lazy" class="tab-icon" src="images/navigation/pendientes.png" alt="">Pendientes <span class="count-badge" id="badge-pend">0</span></button>
-      <button class="tab auth-tab" id="tab-mine" onclick="switchTab('mis-hechos')" style="display:none"><img loading="lazy" class="tab-icon" src="images/navigation/hechos.png" alt="">Hechos <span class="count-badge" id="badge-mine">0</span></button>
+      <button class="tab active" id="tab-vault" aria-current="page" onclick="navigateTab('thevault')"><img class="tab-icon" src="images/navigation/progreso.png" alt="">The Vault</button>
+      <button class="tab" id="tab-cat" onclick="navigateTab('catalogo')"><img class="tab-icon" src="images/navigation/catalogo.png" alt="">Escapes <span class="count-badge" id="badge-cat">1763</span></button>
+      <button class="tab" id="tab-scream" onclick="navigateTab('scream-parks')"><img class="tab-icon" src="images/navigation/scream-parks.png" alt="">Scream Parks</button>
+      <button class="tab" id="tab-hecho" onclick="navigateTab('hechos')"><img class="tab-icon" src="images/navigation/reviews-tab.png" alt="">Reviews <span class="count-badge" id="badge-hecho">43</span></button>
+      <button class="tab" id="tab-rank" onclick="navigateTab('ranking')"><img class="tab-icon" src="images/navigation/ranking.png" alt="">Ranking</button>
+      <button class="tab auth-tab" id="tab-pend" onclick="navigateTab('pendientes')" style="display:none"><img loading="lazy" class="tab-icon" src="images/navigation/pendientes.png" alt="">Pendientes <span class="count-badge" id="badge-pend">0</span></button>
+      <button class="tab auth-tab" id="tab-mine" onclick="navigateTab('mis-hechos')" style="display:none"><img loading="lazy" class="tab-icon" src="images/navigation/hechos.png" alt="">Hechos <span class="count-badge" id="badge-mine">0</span></button>
     </div>
   </nav>
   <div class="mobile-user-shortcuts auth-only" id="mobile-user-shortcuts" style="display:none" role="group" aria-label="Mis salas">
@@ -2333,6 +2333,7 @@
       </div>
       <div class="sort-row">
         <span class="filter-label">Ordenar:</span>
+        <button class="sort-btn" id="sort-cat-relevance" style="display:none" onclick="setSortCatalogo('relevance')">Relevancia</button>
         <button class="sort-btn active" id="sort-cat-awards" onclick="setSortCatalogo('awards')">🏆 Premios</button>
         <button class="sort-btn" id="sort-cat-rating" onclick="setSortCatalogo('rating')">★ Rating</button>
         <button class="sort-btn" id="sort-cat-votes" onclick="setSortCatalogo('votes')">🗳 Votos</button>
@@ -2436,7 +2437,7 @@
       <button class="assistant-btn" type="button" onclick="recommendRooms()">Recomendar</button>
       <button class="assistant-btn secondary" type="button" onclick="clearAssistant()">Limpiar</button>
     </div>
-    <div class="assistant-results" id="assistant-results">
+    <div class="assistant-results" id="assistant-results" aria-live="polite">
       <div class="assistant-empty">Prueba con una ciudad, número de jugadores y un estilo.</div>
     </div>
   </div>
@@ -2650,7 +2651,7 @@ let ROOM_EXPERIENCE_FAMILIES = [
 ];
 
 let PENDIENTES = [], HECHOS = [], CATALOGO = [], TERPECA_AWARDS = [], EXTRA_AWARDS = [], EXTERNAL_RATINGS = {}, EXTERNAL_RATINGS_META = {}, REVIEW_PHOTOS = {}, OFFICIAL_VIDEOS = {}, ROOM_LOCATIONS = {}, sortPend = 'rating', sortMine = 'rating', sortCatalogo = 'awards', sortRank = 'global', rankTerrorFilter = 'all', rankCommunityFilter = '';
-const CATALOG_PAGE_SIZE = 120;
+const CATALOG_PAGE_SIZE = 36;
 let catalogVisibleCount = CATALOG_PAGE_SIZE;
 let GROUP_ROOM_INDEX = { pendientes: new Set(), hechos: new Set() };
 let PHOTO_LIGHTBOX_ITEMS = [];
@@ -10225,6 +10226,22 @@ function mountScreamParksPreview() {
   return window.TheVaultScreamParksPreview?.mount({root:document.getElementById('scream-parks-app'),endpoint:'scream-parks/data-2026.json',navigation:'inline',iconUrl:'images/brand/icon-round-192.png',reviewStore:communityPreview ? SCREAM_REVIEW_STORE : null});
 }
 
+// Keep filters in the live panels. Only explicit tab navigation creates entries.
+function navigateTab(t) {
+  if (t === ACTIVE_TAB || location.hash) return switchTab(t);
+  history.replaceState({ ...history.state, vaultTab: ACTIVE_TAB }, '');
+  switchTab(t);
+  history.pushState({ vaultTab: ACTIVE_TAB }, '');
+}
+
+window.addEventListener('popstate', event => {
+  const tab = event.state?.vaultTab;
+  if (!tab || location.hash || document.getElementById('detail-modal').dataset.screamReview || !document.getElementById('panel-' + tab)) return;
+  if (document.getElementById('detail-modal').classList.contains('open')) closeDetail();
+  switchTab(tab);
+  document.querySelector('.tab[aria-current="page"]')?.focus({ preventScroll: true });
+});
+
 function switchTab(t) {
   if ((t === 'mis-hechos' || t === 'pendientes') && !AUTH_USER) t = 'thevault';
   ACTIVE_TAB = t;
@@ -10361,8 +10378,8 @@ function catalogRelevance(room, query, terms) {
 }
 
 function setSortCatalogo(s) {
-  catalogSortExplicit = true;
-  sortCatalogo = s;
+  catalogSortExplicit = s !== 'relevance';
+  sortCatalogo = catalogSortExplicit ? s : 'awards';
   resetCatalogoLimit();
   document.querySelectorAll('[id^="sort-cat-"]').forEach(b => b.classList.remove('active'));
   document.getElementById('sort-cat-' + s).classList.add('active');
@@ -10424,6 +10441,7 @@ function toggleAssistant(force) {
 }
 
 function clearAssistant() {
+  delete document.getElementById('assistant-results').dataset.requested;
   ['assistant-place','assistant-players','assistant-style','assistant-difficulty','assistant-awards'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -10498,7 +10516,20 @@ function recommendationCard(room, fit) {
   </div>`;
 }
 
+function invalidateRecommendations(event) {
+  if (!event.target.matches('input, select')) return;
+  const results = document.getElementById('assistant-results');
+  if (results.querySelector('button, [onclick]') || results.dataset.requested) {
+    results.textContent = 'Han cambiado las preferencias. Vuelve a buscar para actualizar las sugerencias.';
+    delete results.dataset.requested;
+  }
+}
+for (const type of ['input', 'change']) {
+  document.getElementById('assistant-panel').addEventListener(type, invalidateRecommendations);
+}
+
 function recommendRooms() {
+  document.getElementById('assistant-results').dataset.requested = 'yes';
   const place = normalizedKey(document.getElementById('assistant-place').value);
   const input = document.getElementById('assistant-players');
   if (!input.reportValidity()) {
@@ -10622,6 +10653,7 @@ function refreshAllLikeCounts() {
     if (likesEl) likesEl.textContent = likeCount(slug);
     const isActive = iLiked(slug);
     btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
     btn.closest('.room-card')?.classList.toggle('is-fav', isActive);
   });
   updateFavCount();
@@ -10652,6 +10684,7 @@ async function toggleFav(slug, btn) {
   if (likesEl) likesEl.textContent = count;
   document.querySelectorAll(`[data-slug="${slug}"]`).forEach(el => {
     el.classList.toggle('active', !wasLiked);
+    if (el.matches('.fav-btn')) el.setAttribute('aria-pressed', String(!wasLiked));
     const countEl = el.querySelector('.fav-likes');
     if (countEl) countEl.textContent = count;
   });
@@ -11173,14 +11206,14 @@ function setDetailHash(kind, room) {
   if (!hash) return;
   CURRENT_DETAIL_HASH = hash;
   if (window.location.hash.slice(1) !== hash) {
-    history.replaceState(null, '', `#${hash}`);
+    history.replaceState(history.state, '', `#${hash}`);
   }
 }
 
 function clearDetailHashIfCurrent() {
   if (!CURRENT_DETAIL_HASH) return;
   if (window.location.hash.slice(1) === CURRENT_DETAIL_HASH) {
-    history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}`);
   }
   CURRENT_DETAIL_HASH = '';
 }
@@ -12027,7 +12060,7 @@ function cardPend(p, i) {
         <div class="empresa">${p.empresa || ''}</div>
       </div>
       <div class="card-media-actions">
-        <button class="fav-btn ${iLiked(slug) ? 'active' : ''}" data-slug="${slug}" onclick="toggleFav('${slug}',this)" title="Me apetece ir">
+        <button class="fav-btn ${iLiked(slug) ? 'active' : ''}" data-slug="${slug}" onclick="toggleFav('${slug}',this)" title="Me apetece ir" aria-pressed="${iLiked(slug)}" aria-label="Me apetece ir · ${escapeHtml(p.nombre)}">
           <span class="fav-heart">♥</span>
           <span class="fav-likes">${likeCount(slug)}</span>
         </button>
@@ -12174,7 +12207,7 @@ function cardCatalogo(c, i) {
         <div class="empresa">${c.empresa || ''}</div>
       </div>
       <div class="card-media-actions">
-        <button class="fav-btn ${iLiked(slug) ? 'active' : ''}" data-slug="${slug}" onclick="toggleFav('${slug}',this)" title="Me gusta">
+        <button class="fav-btn ${iLiked(slug) ? 'active' : ''}" data-slug="${slug}" onclick="toggleFav('${slug}',this)" title="Me gusta" aria-pressed="${iLiked(slug)}" aria-label="Me gusta · ${escapeHtml(c.nombre)}">
           <span class="fav-heart">♥</span>
           <span class="fav-likes">${likeCount(slug)}</span>
         </button>
@@ -12368,6 +12401,9 @@ function renderCatalogo() {
   const query = normalizedKey(s);
   const terms = query.split(' ');
   const relevance = new Map();
+  const relevanceButton = document.getElementById('sort-cat-relevance');
+  relevanceButton.style.display = query ? '' : 'none';
+  relevanceButton.classList.toggle('active', !!query && !catalogSortExplicit);
   document.getElementById('sort-cat-awards').classList.toggle('active', sortCatalogo === 'awards' && (!query || catalogSortExplicit));
   let f = CATALOGO.filter(c => {
     if (query) {
@@ -12393,8 +12429,10 @@ function renderCatalogo() {
   // Only suggest spelling corrections when the active filters have no literal match.
   if (query && f.some(room => relevance.get(room) > 1)) f = f.filter(room => relevance.get(room) > 1);
   if (sortCatalogo === 'awards') {
+    // Keep scores local to this render so refreshed awards never use stale values.
+    const scores = new Map(f.map(room => [room, catalogAwardSortScore(room)]));
     f.sort((a, b) => {
-      const awardDiff = catalogAwardSortScore(b) - catalogAwardSortScore(a);
+      const awardDiff = scores.get(b) - scores.get(a);
       if (awardDiff) return awardDiff;
       const globalDiff = (globalRatingForRoom(b).score || 0) - (globalRatingForRoom(a).score || 0);
       if (globalDiff) return globalDiff;
