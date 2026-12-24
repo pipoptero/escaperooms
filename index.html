@@ -4651,7 +4651,7 @@ function exactLocationForRoom(room) {
     const lon = Number(entry?.lon);
     return Number.isFinite(lat) && Number.isFinite(lon) ? { ...entry, lat, lon } : null;
   };
-  if (room?.solo_id_catalogo || catalogHomonym(room)) {
+  if (room?.solo_id_catalogo || room?.clave_valoracion || catalogHomonym(room)) {
     const target = mapCatalogRoomFor(room);
     if (!target || !target.ciudad) return null;
     const entry = ROOM_LOCATIONS[target.id] || ROOM_LOCATIONS[slugify(target.id)];
@@ -4767,6 +4767,11 @@ function mapCatalogRoomFor(room, rawKey = '') {
   const stable = CATALOGO.find(r => r.id && r.id === room?.id);
   if (stable && (!room.empresa || normalizedKey(stable.empresa) === normalizedKey(room.empresa))
       && (!room.ciudad || normalizedKey(stable.ciudad) === normalizedKey(room.ciudad))) return stable;
+  const explicit = CATALOGO.filter(r => r.clave_valoracion && normalizedKey(r.nombre) === normalizedKey(room?.nombre));
+  if (explicit.length) {
+    const match = explicit.find(r => normalizedKey(r.empresa) === normalizedKey(room?.empresa));
+    return match || null;
+  }
   if (catalogHomonym(room)) {
     const matches = CATALOGO.filter(r => normalizedKey(r.nombre) === normalizedKey(room.nombre)
       && room.empresa && normalizedKey(r.empresa) === normalizedKey(room.empresa)
@@ -4860,7 +4865,7 @@ function escapistMapRoomItems() {
     const catalogRoom = mapCatalogRoomFor(sourceRoom, rawKey);
     const room = catalogRoom ? { ...sourceRoom, ...catalogRoom } : sourceRoom;
     if (catalogHomonym(room) && !catalogRoom) return null;
-    const identities = catalogHomonym(room) ? [catalogRoom.id] : [...new Set([
+    const identities = (catalogRoom?.clave_valoracion || catalogHomonym(room)) ? [catalogRoom.id] : [...new Set([
       rawKey,
       userRoomKey(room),
       roomKey(room),
@@ -11586,6 +11591,7 @@ function detailTags(room, kind) {
   const genres = kind === 'catalogo' ? [] : listValues(room.generos || room.tematica);
   const features = kind === 'catalogo' ? [] : listValues(room.caracteristicas);
   return [
+    room.pausa_reservas ? '<span class="tag tag-muted">En pausa / Sin reservas</span>' : '',
     room.ciudad || room.provincia ? `<span class="tag tag-city">📍 ${escapeHtml(publicRoomLocation(room))}</span>` : '',
     communityOf(room) ? `<span class="tag tag-muted">${escapeHtml(communityOf(room))}</span>` : '',
     groupStateTags(room),
@@ -11737,6 +11743,7 @@ function openDetail(kind, key, options = {}) {
     ${isReview ? detailSharePanelHtml(room, kind, key) : ''}
     <div class="detail-meta">
       ${metaItem('Duración', room.duracion ? `⏱ ${escapeHtml(room.duracion)} min` : 'No disponible')}
+      ${room.abierto === false && room.fuente_estado ? metaItem('Estado', escapeHtml(room.estado_actual)) : ''}
       ${metaItem('Jugadores', players ? `👥 ${escapeHtml([players, room.visita_verificada?.nota_jugadores].filter(Boolean).join(' · '))}` : 'No disponible')}
       ${metaItem('Dificultad', room.dificultad ? escapeHtml(room.dificultad) : 'No disponible', dc(room.dificultad))}
       ${metaItem('Precio', price ? escapeHtml(price) : 'No disponible')}
@@ -12180,7 +12187,7 @@ function cardCatalogo(c, i) {
       ${location ? `<span class="tag tag-city">📍 ${escapeHtml(location)}</span>` : ''}
       ${c.terror ? `<span class="tag tag-tema">Terror</span>` : ''}
       ${c.dificultad ? `<span class="tag tag-tipo">${c.dificultad}</span>` : ''}
-      ${c.abierto ? `<span class="tag tag-feature">Abierto</span>` : `<span class="tag tag-muted">Estado no confirmado</span>`}
+      ${c.pausa_reservas ? `<span class="tag tag-muted">En pausa / Sin reservas</span>` : c.abierto ? `<span class="tag tag-feature">Abierto</span>` : `<span class="tag tag-muted">${c.abierto === false && c.fuente_estado ? 'No disponible' : 'Estado no confirmado'}</span>`}
       ${groupTags}
       ${userTags}
     </div>
@@ -12526,8 +12533,19 @@ function globalSourceLogoHtml(source) {
   return `<img class="award-logo-square" src="${logo.src}" alt="${logo.alt}">`;
 }
 
+// Use the recorded national sources in the detail view. Keep live ranking order intact.
+function publishedRoomRating(room) {
+  const published = room.clave_valoracion && EXTERNAL_RATINGS[room.clave_valoracion];
+  if (!published) return globalRatingForRoom(room);
+  return {
+    score: published.global_score, sourceCount: published.source_count,
+    awardCount: published.award_count, awardBonus: published.award_bonus,
+    sources: globalSourcesForRoom(room, published)
+  };
+}
+
 function globalSourcesDetailHtml(room) {
-  const { sources } = globalRatingForRoom(room);
+  const { sources } = publishedRoomRating(room);
   return `
     <div class="detail-section-title">Fuentes del índice global</div>
     <div class="detail-awards">
@@ -12553,7 +12571,7 @@ function reviewScoreMeta(room) {
 }
 
 function detailScoreComparisonHtml(room) {
-  const global = globalRatingForRoom(room);
+  const global = publishedRoomRating(room);
   const vault = reviewOnlyScore(room);
   const knownVotes = global.sources.reduce((sum, source) => sum + (parseInt(source.votes, 10) || 0), 0);
   const globalContext = [
@@ -12562,7 +12580,7 @@ function detailScoreComparisonHtml(room) {
     global.awardCount ? `${global.awardCount} premio${global.awardCount === 1 ? '' : 's'} o nominaciones` : ''
   ].filter(Boolean).join(' · ');
   return `<section class="detail-score-comparison" aria-label="Comparación de puntuaciones">
-    <div class="detail-score-panel global"><span class="detail-score-label">Índice / nota global</span><strong class="detail-score-value">${global.score ? `${global.score.toFixed(1)}/10` : 'Pendiente de valoración'}</strong>${global.score ? `<span class="detail-score-context">${escapeHtml(globalContext || 'Ranking agregado')}</span>` : ''}</div>
+    <div class="detail-score-panel global"><span class="detail-score-label">${room.clave_valoracion ? 'Índice nacional' : 'Índice / nota global'}</span><strong class="detail-score-value">${global.score ? `${global.score.toFixed(1)}/10` : 'Pendiente de valoración'}</strong>${global.score ? `<span class="detail-score-context">${escapeHtml(globalContext || 'Ranking agregado')}</span>` : ''}</div>
     ${vault ? `<div class="detail-score-panel vault"><span class="detail-score-label">The Vault Score</span><strong class="detail-score-value">${vault.toFixed(1)}/10</strong><span class="detail-score-context">Valoración editorial de la review The Vault</span></div>` : ''}
   </section>`;
 }
@@ -12622,9 +12640,8 @@ function theVaultReviewSourceForRoom(room) {
   };
 }
 
-function globalSourcesForRoom(room) {
+function globalSourcesForRoom(room, external = externalRatingForRoom(room)) {
   const sources = [];
-  const external = externalRatingForRoom(room);
   Object.entries(external?.sources || {}).forEach(([sourceId, source]) => {
     const score = parseFloat(source.score);
     if (!score) return;
@@ -12720,7 +12737,7 @@ function rankingScore(room) {
 }
 
 function rankingSourcePills(room) {
-  const global = globalRatingForRoom(room);
+  const global = publishedRoomRating(room);
   const sourcePills = global.sources.slice(0, 5).map(source => {
     const votes = source.votes ? ` ${source.votes}` : '';
     const title = `${source.label}: ${source.score.toFixed(1)}/10${source.votes ? ` (${source.votes} votos)` : ''}`;

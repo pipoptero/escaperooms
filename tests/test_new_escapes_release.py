@@ -48,7 +48,15 @@ class NewEscapesReleaseTests(unittest.TestCase):
         for award in awards:
             room = rooms[award["canonical_room_id"]]
             self.assertEqual(award["room"], room["nombre"])
-            self.assertEqual(award["company"], room["empresa"])
+            if room["id"] == "evermore":
+                # The 2026 listing credits the previous operator of this same game.
+                self.assertEqual((award["room"], award["company"], award["category"], award["rank"]),
+                                 ("Evermore", "Odisea Escape", "Top Room", 242))
+                self.assertEqual(room["operador_anterior"], award["company"])
+                self.assertEqual((room["empresa"], room["ciudad"]), ("Neverland Escape", "Terrassa"))
+                self.assertEqual(room["web"], "https://neverlandescape.com/evermore/")
+            else:
+                self.assertEqual(award["company"], room["empresa"])
             self.assertEqual(award["source_url"], "https://10escapes.com/ganadores26/")
 
 

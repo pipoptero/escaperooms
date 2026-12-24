@@ -76,3 +76,25 @@ test('shared availability and group limits, including routes', () => {
   assert.equal(scope.recommendationFit(room('virus'),10),'children');
   assert.equal(scope.recommendationFit(room('virus'),11),null);
 });
+
+test('Evermore keeps its ID and Hereda stays historical only', () => {
+  const game = room('evermore');
+  assert.equal(game.empresa, 'Neverland Escape');
+  assert.equal(game.ciudad, 'Terrassa');
+  assert.equal(game.provincia, 'Barcelona');
+  assert.equal(game.duracion, 90);
+  assert.ok(score('evermore', 'Evermore Terrassa'));
+  const planner = scope.VaultRoutePlanner;
+  const config = {zone:{level:'city',value:'Terrassa'},count:1,priority:'recommended'};
+  for (const n of [1,2,7,8]) {
+    const valid = n >= 2 && n <= 7;
+    assert.equal(!!scope.recommendationFit(game,n),valid);
+    assert.equal(planner.build([game],{...config,players:n}).available,valid ? 1 : 0);
+  }
+  const past = room('hereda-como-puedas');
+  assert.equal(past.abierto,false);
+  for (const n of [0,12,21]) {
+    assert.equal(scope.recommendationFit(past,n),null);
+    assert.equal(planner.build([past],{...config,zone:{level:'city',value:'Madrid'},players:n}).available,0);
+  }
+});

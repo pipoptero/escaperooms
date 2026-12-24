@@ -758,6 +758,16 @@ def ranked_rooms(data):
             text(item["room"].get("nombre")).lower(),
         )
     )
+    # Bind the published scores after ordering. A rating slug may be another game's ID.
+    exact = {r["clave_valoracion"]: r for r in catalog_rooms() if r.get("clave_valoracion")}
+    for item in rows:
+        target = exact.get(item["key"])
+        if target:
+            source = item["rating"]["room"]
+            for field in ("nombre", "empresa", "ciudad"):
+                if source.get(field) and slugify(source[field]) != slugify(target.get(field)):
+                    raise ValueError(f"Conflicting rating identity: {item['key']} ({field})")
+            item["room"] = dict(target)
     return rows
 
 
@@ -1040,6 +1050,30 @@ def seo_footer():
     </nav>
   </div>
 </footer>
+"""
+
+
+def sherlock_legacy_page():
+    # The old page mixed one operator's name and the other operator's votes.
+    path = "/salas/sherlock-holmes-contra-el-diablo-londinense-maximum-escape/"
+    return base_head("Sherlock Holmes | " + SITE_NAME, "Selecciona la sala por empresa y municipio.",
+                     site_url(path), site_url("/images/brand/social-card.png"), "website", "noindex, follow") + f"""
+</head>
+<body>
+{seo_header("catalog")}
+<main class="seo-main" id="contenido">
+  <section class="page-intro">
+    <h1>Sherlock Holmes</h1>
+    <p class="lead">Este enlace antiguo mezclaba dos fichas. Elige la sala por empresa y municipio.</p>
+    <div class="actions">
+      <a class="btn" href="{site_url('/salas/sherlock-holmes-contra-el-diablo-londinense/')}">Maximum Escape · Barcelona</a>
+      <a class="btn secondary" href="{site_url('/salas/sherlock-holmes/')}">Secretorum · Oropesa del Mar</a>
+    </div>
+  </section>
+</main>
+{seo_footer()}
+</body>
+</html>
 """
 
 
@@ -1560,7 +1594,7 @@ def ranking_destination(item, catalog):
     target = catalog[target_id]
     source = item["rating"].get("room") or {}
     for field in ("nombre", "empresa", "ciudad"):
-        expected = slugify(source.get(field) or "")
+        expected = slugify(source[field]) if text(source.get(field)) else ""
         if expected and expected != slugify(target.get(field) or ""):
             raise ValueError(f"Conflicting ranking destination: {target_id} ({field})")
     return target
@@ -1579,7 +1613,11 @@ def ranking_index_page(rows):
         room = item["room"]
         rating = item["rating"]
         name = canonical_room_name(room) or "Escape room"
+        # A confirmed operator change updates display fields only, never the rating record.
         destination = ranking_destination(item, catalog)
+        current = catalog.get(room.get("id"))
+        if current and current.get("operador_anterior") and current["operador_anterior"] == room.get("empresa"):
+            room = destination = current
         url = site_url(f"/salas/{seo_room_url_slug(destination)}/")
         score = decimal(rating.get("display_score", rating.get("global_score")))
         location = room_location(destination)
@@ -2084,6 +2122,7 @@ def room_facts(room, location_data):
     province = text(location_data.get("province")) or text(room.get("provincia"))
     facts = [
         ("Empresa", canonical_room_company(room)),
+        ("Estado", text(room.get("estado_actual")) if room.get("fuente_estado") and room.get("abierto") is False else ""),
         ("Ciudad", city),
         ("Provincia", province),
         ("Comunidad", canonical_region(room.get("comunidad"))),
@@ -2187,6 +2226,7 @@ def room_page(item, position, location_links=None, review_slugs=None, videos_dat
     title = f"{name}: ranking y puntuaciones | {SITE_NAME}" if has_score else f"{name}: ficha de escape room | {SITE_NAME}"
     location = " · ".join(value for value in (city, province) if value)
     meta_values = [
+        "En pausa / Sin reservas" if room.get("pausa_reservas") else "",
         location,
         text(room.get("tematica")),
         text(room.get("tipo")),
@@ -2825,10 +2865,16 @@ def main():
         for spec in location_specs
     }
     review_slugs = {room_url_slug(room) for room in indexable_review_rooms}
+    # Some older score pages have no ID. Require a matching game and operator.
+    paused = {(slugify(r["nombre"]), slugify(r["empresa"])) for r in catalog_rooms()
+              if r.get("pausa_reservas") and r.get("abierto") is False}
     generated_sala_slugs = set()
     for item in sala_rows:
         sala_slug = seo_room_url_slug(item["room"])
         generated_sala_slugs.add(sala_slug)
+        room = item["room"]
+        if not room.get("id") and (slugify(room.get("nombre")), slugify(room.get("empresa"))) in paused:
+            item = {**item, "room": {**room, "pausa_reservas": True}}
         page_dir = salas_dir / sala_slug
         page_dir.mkdir(parents=True, exist_ok=True)
         (page_dir / "index.html").write_text(
@@ -2858,6 +2904,9 @@ def main():
     for old_page in salas_dir.glob("*/index.html"):
         old_slug = old_page.parent.name
         if old_slug in generated_sala_slugs:
+            continue
+        if old_slug == "sherlock-holmes-contra-el-diablo-londinense-maximum-escape":
+            old_page.write_text(sherlock_legacy_page(), encoding="utf-8", newline="\n")
             continue
         if old_slug in LEGACY_SCREAM_PARK_ROUTES:
             target = LEGACY_SCREAM_PARK_ROUTES[old_slug]
