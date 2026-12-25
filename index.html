@@ -10248,8 +10248,9 @@ window.addEventListener('popstate', event => {
   if (!tab || location.hash || document.getElementById('detail-modal').dataset.screamReview || !document.getElementById('panel-' + tab)) return;
   if (document.getElementById('detail-modal').classList.contains('open')) {
     closeDetail();
-    if (tab === ACTIVE_TAB) return;
   }
+  // Closing a detail already restored focus. Do not rebuild its originating panel.
+  if (tab === ACTIVE_TAB) return;
   switchTab(tab);
   document.querySelector('.tab[aria-current="page"]')?.focus({ preventScroll: true });
 });
