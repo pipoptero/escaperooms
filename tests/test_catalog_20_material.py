@@ -27,8 +27,8 @@ class CatalogMaterialTests(unittest.TestCase):
         cls.rooms = {room["id"]: room for room in cls.catalog}
 
     def test_new_ids_and_existing_media_scope(self):
-        self.assertEqual(len(self.catalog), 1763)
-        self.assertEqual(len(self.rooms), 1763)
+        self.assertEqual(len(self.catalog), 1765)
+        self.assertEqual(len(self.rooms), 1765)
         self.assertTrue(NEW_IDS <= self.rooms.keys())
         self.assertTrue(EDITORIAL_IDS <= self.rooms.keys())
         for room_id in EDITORIAL_IDS:

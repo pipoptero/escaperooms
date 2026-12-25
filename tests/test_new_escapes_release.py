@@ -25,8 +25,20 @@ class NewEscapesReleaseTests(unittest.TestCase):
         cls.catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))["catalogo"]
         cls.awards = json.loads((ROOT / "extra_awards.json").read_text(encoding="utf-8"))["awards"]
 
+    def test_barcelona_booking_links_and_group_limits(self):
+        for identity, slug, players, minutes, booking in [
+            ("boomlab", "boomlab-by-xplota", 8, 75, "https://xplotaexperience.com/reservar"),
+            ("radios-novikov", "radios-novikov", 6, 120, "https://www.radiosnovikov.com/#reservas"),
+        ]:
+            room = next(r for r in self.catalog if r["id"] == identity)
+            self.assertEqual((room["min_personas"], room["max_personas"], room["duracion"]), (2, players, minutes))
+            self.assertEqual(room["max_personas_por_equipo"], players)
+            html = (ROOT / "salas" / slug / "index.html").read_text(encoding="utf-8")
+            self.assertIn(f'href="{booking}"', html)
+            self.assertIn(f'#room/{slug}"', html)
+
     def test_minimal_rooms_and_unique_identity(self):
-        self.assertEqual(len(self.catalog), 1763)
+        self.assertEqual(len(self.catalog), 1765)
         self.assertEqual(len({room["id"] for room in self.catalog}), len(self.catalog))
         rooms = {room["id"]: room for room in self.catalog}
         self.assertEqual(NEW_IDS, NEW_IDS & rooms.keys())
