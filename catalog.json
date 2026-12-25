@@ -20501,7 +20501,12 @@
       "imagen_revisada": "2026-08-09",
       "imagen_prompt_policy": "imagen original generada desde sinopsis/historia propia; sin logos reales ni texto legible",
       "sinopsis_editada_manualmente": true,
-      "sinopsis_editada_fecha": "2026-08-13"
+      "sinopsis_editada_fecha": "2026-08-13",
+      "direccion": "Kapelamendi, 1, pabellón 9, 01013 Vitoria-Gasteiz",
+      "visita_verificada": {
+        "fuente_direccion": "https://horrorasylum.es/reservas/",
+        "revisada": "2026-12-25"
+      }
     },
     {
       "id": "horror-club",
@@ -38860,7 +38865,13 @@
       "verificado": true,
       "estado_verificacion": "verificada",
       "sinopsis_editada_manualmente": true,
-      "sinopsis_editada_fecha": "2026-08-13"
+      "sinopsis_editada_fecha": "2026-08-13",
+      "direccion": "Calle Venezuela, 7, bajo, Vitoria-Gasteiz",
+      "visita_verificada": {
+        "ruta_reserva": "reservar/",
+        "fuente_direccion": "https://maytokingdom.es/",
+        "revisada": "2026-12-25"
+      }
     },
     {
       "id": "space-escape",
@@ -41361,7 +41372,12 @@
       "estado_verificacion": "verificada",
       "imagen_fuente_tipo": "ia_generada",
       "imagen_revisada": "2026-08-09",
-      "imagen_prompt_policy": "imagen original generada desde sinopsis/historia propia; sin logos reales ni texto legible"
+      "imagen_prompt_policy": "imagen original generada desde sinopsis/historia propia; sin logos reales ni texto legible",
+      "direccion": "Calle Barratxi, 37A, pabellón 20, 01013 Vitoria-Gasteiz",
+      "visita_verificada": {
+        "ancla_reserva": "reservas",
+        "revisada": "2026-12-25"
+      }
     },
     {
       "id": "ultim-avis",
@@ -41572,7 +41588,12 @@
       "imagen_fuente_tipo": "ia_generada",
       "imagen_revisada": "2026-08-09",
       "imagen_prompt_policy": "imagen original generada desde sinopsis/historia propia; sin logos reales ni texto legible",
-      "imagen_original": "images/catalgo_propio_web_escape/Una aventura de leyenda.JPG"
+      "imagen_original": "images/catalgo_propio_web_escape/Una aventura de leyenda.JPG",
+      "direccion": "Calle Barratxi, 37A, pabellón 20, 01013 Vitoria-Gasteiz",
+      "visita_verificada": {
+        "ancla_reserva": "reservas",
+        "revisada": "2026-12-25"
+      }
     },
     {
       "id": "una-mision-explosiva",

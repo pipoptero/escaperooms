@@ -1274,7 +1274,7 @@
       font-size:1.35rem;
       color:rgba(125,187,63,.55);
     }
-    .rank-mobile-thumb img + .rank-mobile-thumb-fallback{display:none;}
+    .rank-mobile-thumb img[src] + .rank-mobile-thumb-fallback{display:none;}
     .rank-mobile-head{min-width:0;display:flex;flex-direction:column;gap:3px;}
     .rank-mobile-title-line{
       display:flex;
@@ -2312,7 +2312,7 @@
         <select class="filter-select" id="filter-comunidad-cat" onchange="updateGeoFilters('cat');renderCatalogoDesdeInicio()"><option value="">Comunidad autónoma</option></select>
         <select class="filter-select" id="filter-prov-cat" onchange="updateGeoFilters('cat');renderCatalogoDesdeInicio()"><option value="">Provincia</option></select>
         <select class="filter-select" id="filter-ciudad-cat" onchange="updateGeoFilters('cat');renderCatalogoDesdeInicio()"><option value="">Ciudad</option></select>
-        <select class="filter-select" id="filter-jugadores-cat" onchange="renderCatalogoDesdeInicio()"><option value="">Jugadores</option></select>
+        <select class="filter-select" id="filter-jugadores-cat" aria-label="Jugadores" onchange="renderCatalogoDesdeInicio()"><option value="">Jugadores</option></select>
         <select class="filter-select" id="filter-dif-cat" onchange="renderCatalogoDesdeInicio()"><option value="">Dificultad</option></select>
         <select class="filter-select award-filter" id="filter-awards-cat" onchange="renderCatalogoDesdeInicio()">
           <option value="">Premios</option>
@@ -2326,7 +2326,15 @@
           <option value="nominees">Nominadas / finalistas</option>
         </select>
         <label class="filter-check"><input type="checkbox" id="filter-terror-cat" onchange="renderCatalogoDesdeInicio()"> Terror</label>
-        <label class="filter-check"><input type="checkbox" id="filter-open-cat" onchange="renderCatalogoDesdeInicio()"> Abiertos</label>
+        <select class="filter-select" id="filter-open-cat" aria-label="Disponibilidad" onchange="renderCatalogoDesdeInicio()">
+          <option value="">Disponibilidad</option><option value="open">Abiertas o con enlace de reserva</option>
+          <option value="booking">Con enlace de reserva</option><option value="unknown">Estado sin confirmar</option>
+          <option value="off">En pausa o no disponibles</option>
+        </select>
+        <select class="filter-select" id="filter-duration-cat" aria-label="Duración" onchange="renderCatalogoDesdeInicio()">
+          <option value="">Duración</option><option value="60">Hasta 60 min</option><option value="90">61–90 min</option>
+          <option value="120">91–120 min</option><option value="long">Más de 120 min</option>
+        </select>
         <label class="filter-check"><input type="checkbox" id="filter-hide-done-cat" onchange="renderCatalogoDesdeInicio()"> Ocultar hechos</label>
         <label class="filter-check auth-only" id="filter-fav-cat-wrap" style="display:none"><input type="checkbox" id="filter-fav-cat" onchange="renderCatalogoDesdeInicio()"> Favoritos <span id="fav-count"></span></label>
         <button class="clear-btn" onclick="clearFilters('cat')">✕ Limpiar</button>
@@ -2341,6 +2349,7 @@
       </div>
       <div class="divider-line"></div>
       <div class="catalog-result-row">
+        <button type="button" class="sort-btn" onclick="shareCatalogSearch(this)">Copiar búsqueda</button>
         <div class="result-info" id="result-info-cat" role="status" aria-live="polite" aria-atomic="true"></div>
         <div class="catalog-more" id="catalog-more-top"></div>
       </div>
@@ -2416,7 +2425,7 @@
         <select class="assistant-select" id="assistant-status">
           <option value="available">Sin hacer</option>
           <option value="all">Todas</option>
-          <option value="open">Abiertas</option>
+          <option value="open">Abiertas o con enlace de reserva</option>
           <option value="favorite">Favoritos</option>
         </select>
       </label>
@@ -3096,14 +3105,14 @@ function catalogImageHtml(p) {
   if (!p.imagen) return fallback;
   const fitClass = cardImageFitClass(p);
   const src = versionedLocalAsset(p.imagen);
-  return `<img class="${fitClass}" src="${src}" alt="${p.nombre || 'Escape room'}" loading="lazy" onerror="this.replaceWith(this.nextElementSibling)">${fallback}`;
+  return `<img class="${fitClass}" src="${src}" alt="${escapeHtml(p.nombre || 'Escape room')}" loading="lazy" decoding="async" onerror="this.replaceWith(this.nextElementSibling)">${fallback}`;
 }
 function imageHtml(p) {
   const initial = (p.nombre || '?').trim().slice(0, 1).toUpperCase();
   const src = versionedLocalAsset(roomImageSrc(p));
   const fallback = `<div class="card-media-fallback">${initial}</div>`;
   const fitClass = cardImageFitClass({ ...p, imagen: src });
-  return `<img class="${fitClass}" src="${src}" alt="${p.nombre || 'Escape room'}" loading="lazy" onerror="this.replaceWith(this.nextElementSibling)">${fallback}`;
+  return `<img class="${fitClass}" src="${src}" alt="${escapeHtml(p.nombre || 'Escape room')}" loading="lazy" decoding="async" onerror="this.replaceWith(this.nextElementSibling)">${fallback}`;
 }
 
 function rebuildGroupIndexes() {
@@ -5658,7 +5667,7 @@ function groupMembersHtml(groupId) {
 function groupRoomImageHtml(room) {
   const initial = (room.nombre || '?').trim().slice(0, 1).toUpperCase();
   if (!room.imagen) return initial;
-  return `<img src="${room.imagen}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${escapeHtml(initial)}'))">`;
+  return `<img src="${escapeHtml(versionedLocalAsset(room.imagen))}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${escapeHtml(initial)}'))">`;
 }
 
 function groupRoomsListHtml(groupId) {
@@ -9641,7 +9650,7 @@ function populateFilters() {
   fill('filter-comunidad-cat', [...new Set(CATALOGO.map(c=>communityOf(c)).filter(Boolean))].sort(), 'Comunidad autonoma');
   fill('filter-prov-cat',    [...new Set(CATALOGO.map(c=>c.provincia).filter(Boolean))].sort(), 'Provincia');
   fill('filter-ciudad-cat',  [...new Set(CATALOGO.map(c=>c.ciudad).filter(Boolean))].sort(), 'Ciudad');
-  fill('filter-jugadores-cat', ['1','2','3','4','5','6','7','8','9','10'].filter(n => CATALOGO.some(c => supportsPlayers(c, n))).map(n => `${n} jugador${n === '1' ? '' : 'es'}`), 'Jugadores');
+  fill('filter-jugadores-cat', Array.from({length: 100}, (_, i) => String(i+1)).map(n => `${n} jugador${n === '1' ? '' : 'es'}`), 'Jugadores');
   fill('filter-dif-cat',     [...new Set(CATALOGO.map(c=>c.dificultad).filter(Boolean))].sort(), 'Dificultad');
   fill('filter-comunidad-rank', [...new Set(uniqueRooms([...CATALOGO, ...PENDIENTES, ...reviewRooms()]).map(c=>communityOf(c)).filter(Boolean))].sort(), 'Comunidad');
   rankCommunityFilter = document.getElementById('filter-comunidad-rank')?.value || '';
@@ -10237,7 +10246,10 @@ function navigateTab(t) {
 window.addEventListener('popstate', event => {
   const tab = event.state?.vaultTab;
   if (!tab || location.hash || document.getElementById('detail-modal').dataset.screamReview || !document.getElementById('panel-' + tab)) return;
-  if (document.getElementById('detail-modal').classList.contains('open')) closeDetail();
+  if (document.getElementById('detail-modal').classList.contains('open')) {
+    closeDetail();
+    if (tab === ACTIVE_TAB) return;
+  }
   switchTab(tab);
   document.querySelector('.tab[aria-current="page"]')?.focus({ preventScroll: true });
 });
@@ -10308,7 +10320,7 @@ function catalogFilterSummary() {
     'filter-comunidad-cat',
     'filter-prov-cat',
     'filter-ciudad-cat',
-    'filter-jugadores-cat',
+    'filter-jugadores-cat', 'filter-duration-cat', 'filter-open-cat',
     'filter-dif-cat',
     'filter-awards-cat'
   ].forEach(id => {
@@ -10316,7 +10328,7 @@ function catalogFilterSummary() {
     if (label) parts.push(label);
   });
   if (isChecked('filter-terror-cat')) parts.push('Terror');
-  if (isChecked('filter-open-cat')) parts.push('Abiertos');
+
   if (isChecked('filter-hide-done-cat')) parts.push('Ocultar hechos');
   if (isChecked('filter-fav-cat')) parts.push('Favoritos');
   return parts;
@@ -10415,8 +10427,12 @@ function renderCatalogoDesdeInicio() {
 }
 
 function showMoreCatalogo() {
+  const previous = document.querySelectorAll('#grid-catalogo .room-card').length;
   catalogVisibleCount += CATALOG_PAGE_SIZE;
   renderCatalogo();
+  const next = document.querySelectorAll('#grid-catalogo .room-card')[previous];
+  next?.focus({ preventScroll: true });
+  next?.scrollIntoView({ block: 'nearest' });
 }
 
 document.addEventListener('keydown', event => {
@@ -10475,7 +10491,7 @@ function recommendationScore(room, query) {
   if (query.style && roomTextForRecommendation(room).includes(query.style)) score += 14;
   if (query.players && supportsPlayers(room, query.players)) score += 8;
   if (query.difficulty && room.dificultad === query.difficulty) score += 8;
-  if (iLiked(slugify(room.nombre || ''))) score += 5;
+  if (iLiked(favoriteKey(room))) score += 5;
   return score;
 }
 
@@ -10502,7 +10518,7 @@ function recommendationCard(room, fit) {
   const players = room.max_personas_sede && fit === 'split' ? room.min_personas + ' - ' + room.max_personas_sede : playerLabel(room);
   const location = fit === 'portable' ? '' : [cleanValue(room.ciudad), cleanValue(room.provincia)].filter(Boolean).join(' - ');
   const awards = awardTags(room, 2);
-  return `<div class="assistant-card" role="button" tabindex="0" onclick="openDetail('catalogo','${key}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('catalogo','${key}')}">
+  return `<div class="assistant-card" role="button" tabindex="0" onclick="openDetail('catalogo','${key}')" onkeydown="if(event.target===this && (event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('catalogo','${key}')}">
     <div class="assistant-card-title">${escapeHtml(room.nombre || 'Escape room')}</div>
     <div class="assistant-card-sub">${escapeHtml(room.empresa || '')}${location ? ` · ${escapeHtml(location)}` : ''}</div>
     <div class="assistant-card-meta">
@@ -10553,8 +10569,8 @@ function recommendRooms() {
     if (difficulty && room.dificultad !== difficulty) return false;
     if (awards && !awardMatchesFilter(room, awards)) return false;
     if (status === 'available' && (groupState.done || isRoomDoneForUser(room))) return false;
-    if (status === 'open' && !room.abierto) return false;
-    if (status === 'favorite' && !iLiked(slugify(room.nombre || ''))) return false;
+    if (status === 'open' && !['booking','open'].includes(catalogAvailability(room))) return false;
+    if (status === 'favorite' && !iLiked(favoriteKey(room))) return false;
     return true;
   });
 
@@ -10596,9 +10612,9 @@ function clearFilters(w) {
       return;
     }
     if (w === 'cat') {
-      ['search-cat','filter-comunidad-cat','filter-prov-cat','filter-ciudad-cat','filter-jugadores-cat','filter-dif-cat','filter-awards-cat']
+      ['search-cat','filter-comunidad-cat','filter-prov-cat','filter-ciudad-cat','filter-jugadores-cat','filter-open-cat','filter-duration-cat','filter-dif-cat','filter-awards-cat']
         .forEach(id => { document.getElementById(id).value = ''; });
-      ['filter-terror-cat','filter-open-cat','filter-hide-done-cat']
+      ['filter-terror-cat','filter-hide-done-cat']
         .forEach(id => { document.getElementById(id).checked = false; });
       const favFilter = document.getElementById('filter-fav-cat');
       if (favFilter) favFilter.checked = false;
@@ -10622,6 +10638,26 @@ let showOnlyFavs = false;
 
 function likeCount(slug) {
   return Object.keys(likesCache[slug] || {}).length;
+}
+
+// Votes and personal history keep their existing keys. A legacy like with
+// several possible owners stays unassigned until the user chooses a room.
+let favoriteCatalog = null;
+const favoriteNames = new Map();
+function favoriteKey(room) {
+  if (favoriteCatalog !== CATALOGO) {
+    favoriteCatalog = CATALOGO;
+    favoriteNames.clear();
+    for (const item of CATALOGO) {
+      const key = roomVoteSlug(item);
+      favoriteNames.set(key, (favoriteNames.get(key) || 0) + 1);
+    }
+  }
+  const old = roomVoteSlug(room);
+  const id = room.id;
+  if (!id || !/^[a-z0-9_-]+$/i.test(id)) return old;
+  const key = 'catalog-id-' + id;
+  return favoriteNames.get(old) > 1 || FAVS.has(key) || likesCache[key] ? key : old;
 }
 
 function iLiked(slug) {
@@ -10685,6 +10721,10 @@ async function toggleFav(slug, btn) {
   document.querySelectorAll(`[data-slug="${slug}"]`).forEach(el => {
     el.classList.toggle('active', !wasLiked);
     if (el.matches('.fav-btn')) el.setAttribute('aria-pressed', String(!wasLiked));
+    if (el.matches('.detail-personal-btn')) {
+      el.classList.toggle('favorite', !wasLiked);
+      el.firstChild.textContent = wasLiked ? '♡ Favorito ' : '♥ Favorito ';
+    }
     const countEl = el.querySelector('.fav-likes');
     if (countEl) countEl.textContent = count;
   });
@@ -11206,14 +11246,20 @@ function setDetailHash(kind, room) {
   if (!hash) return;
   CURRENT_DETAIL_HASH = hash;
   if (window.location.hash.slice(1) !== hash) {
-    history.replaceState(history.state, '', `#${hash}`);
+    if (ACTIVE_TAB === 'catalogo' && !location.hash) {
+      history.replaceState({ ...history.state, vaultTab: ACTIVE_TAB }, '');
+      history.pushState({ vaultDetail: hash }, '', '#' + hash);
+    } else {
+      history.replaceState(history.state, '', '#' + hash);
+    }
   }
 }
 
 function clearDetailHashIfCurrent() {
   if (!CURRENT_DETAIL_HASH) return;
   if (window.location.hash.slice(1) === CURRENT_DETAIL_HASH) {
-    history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}`);
+    if (history.state?.vaultDetail === CURRENT_DETAIL_HASH) history.back();
+    else history.replaceState(history.state, '', location.pathname + location.search);
   }
   CURRENT_DETAIL_HASH = '';
 }
@@ -11266,7 +11312,52 @@ function findDeepLinkTarget(type, key) {
   return pending ? { kind: 'pendientes', key: roomKey(pending) } : null;
 }
 
+// Share public criteria only. No account state, route or favorite keys.
+const publicCatalogFields = ['comunidad','prov','ciudad','jugadores','dif','awards','duration','open'];
+function catalogSearchUrl() {
+  const params = new URLSearchParams();
+  const search = document.getElementById('search-cat').value.trim();
+  if (search) params.set('q', search);
+  for (const key of publicCatalogFields) {
+    const value = document.getElementById('filter-' + key + '-cat').value;
+    if (value) params.set(key, value);
+  }
+  if (document.getElementById('filter-terror-cat').checked) params.set('terror','1');
+  if (catalogSortExplicit) params.set('orden',sortCatalogo);
+  return location.origin + location.pathname + '#buscar?' + params;
+}
+
+async function shareCatalogSearch(button) {
+  const url = catalogSearchUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    button.textContent = 'Enlace copiado';
+    setTimeout(() => { button.textContent = 'Copiar búsqueda'; }, 2200);
+  } catch {
+    window.prompt('Copia este enlace de búsqueda', url);
+  }
+}
+
+function openCatalogSearch() {
+  if (!CATALOG_LOADED) { ensureStaticEnhancementsLoaded(); return true; }
+  const params = new URLSearchParams(location.hash.slice('#buscar?'.length));
+  history.replaceState({vaultTab:'catalogo'}, '', location.pathname + location.search);
+  document.getElementById('search-cat').value = params.get('q') || '';
+  for (const key of publicCatalogFields) {
+    const field = document.getElementById('filter-' + key + '-cat');
+    field.value = params.get(key) || '';
+    if (field.selectedIndex < 0) field.value = '';
+    if (key === 'comunidad' || key === 'prov') updateGeoFilters('cat');
+  }
+  document.getElementById('filter-terror-cat').checked = params.get('terror') === '1';
+  const order = params.get('orden');
+  setSortCatalogo(['votes','rating','name','awards'].includes(order) ? order : 'relevance');
+  switchTab('catalogo');
+  return true;
+}
+
 function openDeepLinkFromHash() {
+  if (location.hash.startsWith('#buscar?')) return openCatalogSearch();
   const screamReviewMatch = window.location.hash.match(/^#scream-park-review\/([a-z0-9-]+)$/);
   if (screamReviewMatch) {
     switchTab('scream-parks');
@@ -11289,7 +11380,7 @@ function openDeepLinkFromHash() {
     return false;
   }
   if (target.kind === 'hechos') switchTab('hechos');
-  else if (target.kind === 'catalogo') switchTab('catalogo');
+  else if (target.kind === 'catalogo' && ACTIVE_TAB !== 'catalogo') switchTab('catalogo');
   else if (target.kind === 'pendientes') switchTab(AUTH_USER ? 'pendientes' : 'catalogo');
   openDetail(target.kind, target.key, { updateHash: false });
   CURRENT_DETAIL_HASH = window.location.hash.slice(1);
@@ -11682,7 +11773,7 @@ function completionTimeHtml(room, kind, context = 'detail') {
 
 function detailAccountHtml(room, kind) {
   const key = jsString(roomKey(room));
-  const slug = roomVoteSlug(room);
+  const slug = favoriteKey(room);
   const state = userStateFor(room);
   const favorite = iLiked(slug);
   const groupDone = groupDoneEntriesForRoom(room);
@@ -11739,7 +11830,8 @@ function visitLinksHtml(room) {
   if (visit) {
     if (room.web?.startsWith('https://') && room.web === room.fuente_url) {
       const anchor = visit.ancla_reserva;
-      add(anchor || visit.reserva_directa ? 'Reservar' : 'Web oficial', anchor ? room.web + '#' + encodeURIComponent(anchor) : room.web);
+      const path = visit.ruta_reserva === 'reservar/' ? 'reservar/' : '';
+      add(anchor || path || visit.reserva_directa ? 'Reservar' : 'Web oficial', anchor ? room.web + '#' + encodeURIComponent(anchor) : room.web + path);
     }
     if (room.direccion?.trim()) add('Cómo llegar', 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(room.direccion.trim()));
   } else if (room.web && /^https?:\/\//i.test(room.web)) {
@@ -12022,11 +12114,15 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'Tab' && document.getElementById('detail-modal')?.classList.contains('open')) {
-    const focusable = [...document.querySelectorAll('.detail-shell button, .detail-shell a[href], .detail-shell input, .detail-shell select, .detail-shell textarea, .detail-shell [tabindex]')]
-      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
-    const first = focusable[0], last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    const modal = document.getElementById('detail-modal');
+    const items = [...modal.querySelectorAll('button,a[href],input,select,textarea,[tabindex]')]
+      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length && !el.closest('[inert]'));
+    if (items.length) {
+      event.preventDefault();
+      const index = items.indexOf(document.activeElement);
+      const next = index < 0 ? 0 : (index + (event.shiftKey ? -1 : 1) + items.length) % items.length;
+      items[next].focus();
+    }
   }
   if (event.key === 'Escape' && document.getElementById('detail-modal')?.classList.contains('open')) {
     closeDetail();
@@ -12035,7 +12131,7 @@ document.addEventListener('keydown', event => {
 
 // ── Templates de tarjetas ─────────────────────────────────────────────────────
 function cardPend(p, i) {
-  const slug = roomVoteSlug(p);
+  const slug = favoriteKey(p);
   const detailRef = detailRefForRoom(p, ['catalogo', 'pendientes', 'hechos']);
   const detailKind = detailRef.kind;
   const detailKey = jsString(detailRef.key);
@@ -12045,7 +12141,7 @@ function cardPend(p, i) {
   const genres = listValues(p.generos || p.tematica);
   const features = listValues(p.caracteristicas).slice(0, 3);
   const location = [cleanValue(p.ciudad), cleanValue(p.provincia)].filter(Boolean).join(' - ');
-  return `<div class="room-card" tabindex="0" role="button" onclick="openDetailFromCard(event,'${detailKind}','${detailKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('${detailKind}','${detailKey}')}" style="animation-delay:${i*.04}s">
+  return `<div class="room-card" tabindex="0" role="button" onclick="openDetailFromCard(event,'${detailKind}','${detailKey}')" onkeydown="if(event.target===this && (event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('${detailKind}','${detailKey}')}" style="animation-delay:${i*.04}s">
   <div class="card-media">
     ${imageHtml(p)}
     <div class="card-media-top">
@@ -12088,7 +12184,7 @@ function cardPend(p, i) {
       ${price           ? `<div class="meta-item"><span class="meta-key">Precio</span><span class="meta-val">${price}</span></div>` : ''}
       ${p.votos         ? `<div class="meta-item"><span class="meta-key">Opiniones</span><span class="meta-val">🗳 ${p.votos}</span></div>` : ''}
     </div>
-    ${voteWidget(slug)}
+    ${voteWidget(roomVoteSlug(p))}
     ${completionTimeHtml(p, detailKind, 'card')}
     <div class="card-footer">
       ${p.web ? `<a class="web-link" href="${p.web}" target="_blank">Ver web</a>` : '<span></span>'}
@@ -12127,7 +12223,7 @@ function cardHecho(h, rank) {
   const opinion = editorialTextForDisplay(h);
   const preview = TheVaultEditorialReview.excerptEditorialReview(opinion, 600);
 
-  return `<div class="review-row" tabindex="0" role="button" onclick="openDetailFromCard(event,'${detailKind}','${detailKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('${detailKind}','${detailKey}')}" style="animation-delay:${(rank-1)*.05}s">
+  return `<div class="review-row" tabindex="0" role="button" onclick="openDetailFromCard(event,'${detailKind}','${detailKey}')" onkeydown="if(event.target===this && (event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('${detailKind}','${detailKey}')}" style="animation-delay:${(rank-1)*.05}s">
 
     <div class="rv-rank">
       ${rankDisp}
@@ -12182,8 +12278,27 @@ function cardHecho(h, rank) {
   </div>`;
 }
 
+function durationBand(value) {
+  const n = Number(value);
+  return !(n > 0) ? '' : n <= 60 ? '60' : n <= 90 ? '90' : n <= 120 ? '120' : 'long';
+}
+
+function catalogAvailability(room) {
+  if (room.pausa_reservas || room.abierto === false) return 'off';
+  const visit = room.visita_verificada;
+  if (room.web && room.web === room.fuente_url && (visit?.ancla_reserva || visit?.ruta_reserva === 'reservar/' || visit?.reserva_directa)) return 'booking';
+  return room.abierto ? 'open' : 'unknown';
+}
+
+function catalogPlayerFit(room, players) {
+  const fit = recommendationFit(room, parseInt(players, 10));
+  return fit && fit !== 'unknown' ? fit : null;
+}
+
 function cardCatalogo(c, i) {
-  const slug = slugify(c.nombre);
+  const count = document.getElementById('filter-jugadores-cat').value;
+  const reason = count ? capacityReason(c, catalogPlayerFit(c, count)) : '';
+  const slug = favoriteKey(c);
   const rating = displayRating(c);
   const players = playerLabel(c);
   const price = priceLabel(c);
@@ -12192,7 +12307,7 @@ function cardCatalogo(c, i) {
   const userTags = userStateTags(c);
   const awardSeal = awardSeals(c, 3);
   const detailKey = jsString(roomKey(c));
-  return `<div class="room-card" tabindex="0" role="button" onclick="openDetailFromCard(event,'catalogo','${detailKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('catalogo','${detailKey}')}" style="animation-delay:${Math.min(i, 20)*.025}s">
+  return `<div class="room-card" tabindex="0" role="button" onclick="openDetailFromCard(event,'catalogo','${detailKey}')" onkeydown="if(event.target===this && (event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('catalogo','${detailKey}')}" style="animation-delay:${Math.min(i, 20)*.025}s">
   <div class="card-media">
     ${catalogImageHtml(c)}
     <div class="card-media-top">
@@ -12220,7 +12335,8 @@ function cardCatalogo(c, i) {
       ${location ? `<span class="tag tag-city">📍 ${escapeHtml(location)}</span>` : ''}
       ${c.terror ? `<span class="tag tag-tema">Terror</span>` : ''}
       ${c.dificultad ? `<span class="tag tag-tipo">${c.dificultad}</span>` : ''}
-      ${c.pausa_reservas ? `<span class="tag tag-muted">En pausa / Sin reservas</span>` : c.abierto ? `<span class="tag tag-feature">Abierto</span>` : `<span class="tag tag-muted">${c.abierto === false && c.fuente_estado ? 'No disponible' : 'Estado no confirmado'}</span>`}
+      <span class="tag tag-muted">${c.pausa_reservas ? 'En pausa / Sin reservas' : ({booking:'Enlace de reserva',open:'Abierto',off:'No disponible',unknown:'Estado no confirmado'})[catalogAvailability(c)]}</span>
+      ${reason ? `<span class="tag tag-muted">${escapeHtml(reason)}</span>` : ''}
       ${groupTags}
       ${userTags}
     </div>
@@ -12393,7 +12509,8 @@ function renderCatalogo() {
   const dificultad = document.getElementById('filter-dif-cat').value;
   const awardFilter = document.getElementById('filter-awards-cat')?.value || '';
   const onlyTerror = document.getElementById('filter-terror-cat').checked;
-  const onlyOpen = document.getElementById('filter-open-cat').checked;
+  const availability = document.getElementById('filter-open-cat').value;
+  const duration = document.getElementById('filter-duration-cat').value;
   const hideDone = document.getElementById('filter-hide-done-cat').checked;
   showOnlyFavs = !!document.getElementById('filter-fav-cat')?.checked;
   updateCatalogMobileFilters();
@@ -12416,13 +12533,15 @@ function renderCatalogo() {
     if (comunidad && communityOf(c) !== comunidad) return false;
     if (prov && String(c.provincia || '').trim() !== prov) return false;
     if (ciudad && String(c.ciudad || '').trim() !== ciudad) return false;
-    if (!supportsPlayers(c, players)) return false;
+    if (players && !catalogPlayerFit(c, players)) return false;
     if (dificultad && c.dificultad !== dificultad) return false;
     if (!awardMatchesFilter(c, awardFilter)) return false;
     if (onlyTerror && !c.terror) return false;
-    if (onlyOpen && !c.abierto) return false;
+    const status = catalogAvailability(c);
+    if (availability === 'open' ? !['booking','open'].includes(status) : availability && status !== availability) return false;
+    if (duration && duration !== durationBand(c.duracion)) return false;
     if (hideDone && (groupState.done || isRoomDoneForUser(c))) return false;
-    if (showOnlyFavs && !iLiked(slugify(c.nombre))) return false;
+    if (showOnlyFavs && !iLiked(favoriteKey(c))) return false;
     return true;
   });
 
@@ -12457,6 +12576,14 @@ function renderCatalogo() {
   document.getElementById('grid-catalogo').innerHTML = visible.length
     ? visible.map(cardCatalogo).join('')
     : `<div class="empty-state"><div class="lock">?</div><p>NO SE ENCONTRARON RESULTADOS</p></div>`;
+  if (showOnlyFavs) {
+    const ambiguous = [...FAVS].filter(key => favoriteNames.get(key) > 1);
+    if (ambiguous.length) {
+      document.getElementById('result-info-cat').textContent +=
+        ' · Favoritos antiguos sin asignar: ' + ambiguous.map(key => key.replaceAll('_', ' ')).join(', ') +
+        '. Busca el nombre y marca la sala concreta.';
+    }
+  }
   const moreHtml = remaining > 0
     ? `<button class="sort-btn" type="button" onclick="showMoreCatalogo()">Mostrar ${Math.min(CATALOG_PAGE_SIZE, remaining)} mas</button>`
     : '';
@@ -12542,7 +12669,7 @@ function legacyRenderRanking() {
       const detailRef = detailRefForRoom(room, hasGroupReview ? ['hechos','catalogo','pendientes'] : ['catalogo','hechos','pendientes']);
       const detailKind = detailRef.kind;
       const detailKey = jsString(detailRef.key);
-      return `<tr class="rank-clickable" tabindex="0" role="button" onclick="openDetailFromCard(event,'${detailKind}','${detailKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('${detailKind}','${detailKey}')}">
+      return `<tr class="rank-clickable" tabindex="0" role="button" onclick="openDetailFromCard(event,'${detailKind}','${detailKey}')" onkeydown="if(event.target===this && (event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('${detailKind}','${detailKey}')}">
         <td data-label="#"><span class="rank-pos ${medals[i]||''}">${emoji[i]||'#'+(i+1)}</span>${rankingThumbHtml(room)}<span class="rank-mobile-head"><span class="rank-mobile-title-line"><span class="rank-mobile-title">${escapeHtml(room.nombre || 'Escape room')}</span><span class="rank-mobile-score">★ ${typeof global !== 'undefined' ? global.score.toFixed(1) : (displayRating(room) || room.valoracion || '')}</span></span><span class="rank-mobile-company">${room.empresa ? `(${escapeHtml(room.empresa)})` : ''}</span></span></td>
         <td data-label="Escape Room"><span class="rank-room-name">${escapeHtml(room.nombre || '—')}</span></td>
         <td data-label="Empresa">${escapeHtml(room.empresa || '—')}</td>
@@ -12788,12 +12915,31 @@ function rankingSourcePills(room) {
   return sourcePills.join('');
 }
 
+let rankImageObserver;
+function loadRankThumbnails() {
+  rankImageObserver?.disconnect();
+  const images = document.querySelectorAll('#ranking-table img[data-rank-src]');
+  function load(img) {
+    img.src = img.dataset.rankSrc;
+    delete img.dataset.rankSrc;
+  }
+  if (!('IntersectionObserver' in window)) return images.forEach(load);
+  rankImageObserver = new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting || !entry.target.isConnected) continue;
+      observer.unobserve(entry.target);
+      load(entry.target);
+    }
+  }, {rootMargin:'180px 0px'});
+  images.forEach(img => rankImageObserver.observe(img));
+}
+
 function rankingThumbHtml(room) {
   const initial = escapeHtml((room.nombre || '?').trim().slice(0, 1).toUpperCase());
-  const src = room.imagen || '';
+  const src = versionedLocalAsset(room.imagen);
   if (!src) return `<span class="rank-mobile-thumb"><span class="rank-mobile-thumb-fallback">${initial}</span></span>`;
   return `<span class="rank-mobile-thumb">
-    <img src="${escapeHtml(src)}" alt="" loading="lazy" onerror="this.remove()">
+    <img decoding="async" data-rank-src="${escapeHtml(src)}" alt="" loading="lazy" onerror="this.remove()">
     <span class="rank-mobile-thumb-fallback">${initial}</span>
   </span>`;
 }
@@ -12853,7 +12999,7 @@ function renderRanking() {
       const detailKind = detailRef.kind;
       const detailKey = jsString(detailRef.key);
       const location = [cleanValue(room.ciudad), cleanValue(room.provincia)].filter(Boolean).join(' · ') || '—';
-      return `<tr class="rank-clickable" tabindex="0" role="button" onclick="openDetailFromCard(event,'${detailKind}','${detailKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('${detailKind}','${detailKey}')}">
+      return `<tr class="rank-clickable" tabindex="0" role="button" onclick="openDetailFromCard(event,'${detailKind}','${detailKey}')" onkeydown="if(event.target===this && (event.key==='Enter'||event.key===' ')){event.preventDefault();openDetail('${detailKind}','${detailKey}')}">
         <td data-label="#"><span class="rank-pos ${medals[i]||''}">${emoji[i]||'#'+(i+1)}</span>${rankingThumbHtml(room)}<span class="rank-mobile-head"><span class="rank-mobile-title-line"><span class="rank-mobile-title">${escapeHtml(room.nombre || 'Escape room')}</span><span class="rank-mobile-score">★ ${typeof global !== 'undefined' ? global.score.toFixed(1) : (displayRating(room) || room.valoracion || '')}</span></span><span class="rank-mobile-company">${room.empresa ? `(${escapeHtml(room.empresa)})` : ''}</span></span></td>
         <td data-label="Escape Room"><span class="rank-room-name">${escapeHtml(room.nombre || '—')}</span></td>
         <td data-label="Empresa">${escapeHtml(room.empresa || '—')}</td>
@@ -12862,6 +13008,7 @@ function renderRanking() {
         <td data-label="Ciudad">${escapeHtml(location)}</td>
       </tr>`;
     }).join('')}</tbody>`;
+  loadRankThumbnails();
   if (info) info.textContent = `${rows.length} salas con nota global - ${terrorLabel} - ${communityLabel} - ${multiSourceCount} con varias fuentes - ${vaultReviewCount} con review The Vault`;
 }
 

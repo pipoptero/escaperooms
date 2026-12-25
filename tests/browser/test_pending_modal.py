@@ -442,6 +442,76 @@ class PendingModalTest(unittest.TestCase):
             ['Secretorum', [['todoescaperooms', 34]], 1],
         ])
 
+    def test_isolated_favorites_catalog_filters_and_navigation(self):
+        page = self.page_for()
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.evaluate("""() => {
+            FAVS = new Set(['cain']);
+            document.getElementById('search-cat').value = 'Caín';
+            renderCatalogo();
+        }""")
+        hearts = page.locator('#grid-catalogo .fav-btn')
+        expect(hearts).to_have_count(3)
+        keys = hearts.evaluate_all("els => els.map(el => el.dataset.slug)")
+        self.assertEqual(len(set(keys)), 3)
+        self.assertNotIn('cain', keys)
+        hearts.first.press('Enter')
+        expect(page.locator('#grid-catalogo .fav-btn.active')).to_have_count(1)
+        self.assertTrue(page.evaluate("FAVS.has('cain')"))
+        expect(page.locator('#detail-modal')).not_to_be_visible()
+        page.locator('#search-cat').fill('Radios Novikov')
+        page.locator('#filter-open-cat').select_option('booking')
+        page.locator('#filter-duration-cat').select_option('120')
+        page.locator('#filter-jugadores-cat').select_option(index=7)
+        cards = page.locator('#grid-catalogo .room-card')
+        expect(cards).to_have_count(0)
+        page.locator('#filter-jugadores-cat').select_option(index=6)
+        expect(cards).to_have_count(1)
+        cards.first.press('Enter')
+        expect(page.locator('#detail-modal')).to_be_visible()
+        for _ in range(10):
+            page.keyboard.press('Tab')
+            self.assertTrue(page.evaluate("!!document.activeElement.closest('#detail-modal')"))
+        page.go_back()
+        expect(page.locator('#detail-modal')).not_to_be_visible()
+        expect(cards.first).to_be_visible()
+        page.go_forward()
+        expect(page.locator('#detail-modal')).to_be_visible()
+        page.keyboard.press('Escape')
+        page.wait_for_function("!location.hash")
+        link = page.evaluate("catalogSearchUrl()")
+        self.assertNotIn('cain', link)
+        other = self.context.new_page()
+        other.goto(link)
+        expect(other.locator('#search-cat')).to_have_value('Radios Novikov')
+        expect(other.locator('#filter-open-cat')).to_have_value('booking')
+        expect(other.locator('#grid-catalogo .room-card')).to_have_count(1)
+        page.evaluate("clearFilters('cat')")
+        page.locator('#catalog-more-top button').click()
+        expect(cards.nth(36)).to_be_focused()
+
+    def test_mobile_catalog_booking_links_and_rank_thumbnails(self):
+        page = self.page_for()
+        page.set_viewport_size({"width": 390, "height": 844})
+        if not page.locator('#search-cat').is_visible():
+            page.locator('#mobile-filter-toggle-cat').click()
+        for query, link in [
+            ('Space Base Extermination', 'https://spacebase-extermination.es/reservar/'),
+            ('Tú también Soñarás', 'https://maytokingdom.es/juegos/tu-tambien-sonaras/#reservas'),
+            ('Una Aventura de Leyenda', 'https://maytokingdom.es/juegos/una-aventura-de-leyenda/#reservas'),
+            ('Horror Asylum', 'https://horrorasylum.es/'),
+        ]:
+            page.locator('#search-cat').fill(query)
+            page.locator('#grid-catalogo .room-card').first.press('Enter')
+            expect(page.locator(f'#detail-content a[href="{link}"]')).to_have_count(1)
+            expect(page.locator('#detail-content a[href*="maps/dir"]')).to_have_count(1)
+            page.keyboard.press('Escape')
+            page.wait_for_function("!location.hash")
+        page.locator('#tab-rank').click()
+        thumb = page.locator('#ranking-table .rank-mobile-thumb img').nth(80)
+        thumb.scroll_into_view_if_needed()
+        page.wait_for_function("document.querySelectorAll('#ranking-table .rank-mobile-thumb img')[80]?.naturalWidth > 0")
+
     def test_catalog_navigation_relevance_and_recommendation_reset(self):
         page = self.page_for()
         page.set_viewport_size({"width": 1440, "height": 900})

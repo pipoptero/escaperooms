@@ -2108,7 +2108,9 @@ def visit_links(room):
     address = text(room.get("direccion"))
     links = []
     if web.startswith("https://") and web == room.get("fuente_url"):
-        if visit.get("reserva_directa"):
+        if visit.get("ruta_reserva") == "reservar/":
+            links.append(("Reservar", web + "reservar/"))
+        elif visit.get("reserva_directa"):
             links.append(("Reservar", web))
         else:
             links.append(("Reservar", web + "#" + quote(anchor, safe="")) if anchor else ("Web oficial", web))
