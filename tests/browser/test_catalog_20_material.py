@@ -58,7 +58,7 @@ class CatalogMaterialBrowserTests(unittest.TestCase):
                         })
                       };
                     }""")
-                    self.assertEqual(result["count"], 1756)
+                    self.assertEqual(result["count"], 1758)
                     self.assertTrue(all(card["found"] and card["cover"] and card["synopsis"] > 100
                                         for card in result["cards"]), result["cards"])
                     page.evaluate("openDetail('catalogo', 'haunt')")
