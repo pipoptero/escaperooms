@@ -10,12 +10,24 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
+  checks:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/quality.yml
+
   deploy:
+    needs: checks
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    if: >-
+      success() && github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      needs.checks.result == 'success' && needs.checks.outputs.tested_sha == github.sha
+    env:
+      TESTED_SHA: ${{ needs.checks.outputs.tested_sha }}
+      PAGES_PACKAGE: github-pages-${{ github.run_id }}-${{ github.sha }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -23,13 +35,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.checks.outputs.tested_sha }}
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Require Managed Release
-        run: test "$(python scripts/managed_release_guard.py detect)" = "managed=true"
+        run: |
+          test "$(python scripts/managed_release_guard.py detect)" = "managed=true"
+          python scripts/managed_release_guard.py verify --expected-sha "$TESTED_SHA"
+          python scripts/check_pages_candidate.py
 
       - name: Validate generated site
         run: |
@@ -91,8 +108,15 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_PACKAGE }}
           path: public-site
 
+      - name: Reject superseded candidate
+        run: python scripts/check_pages_candidate.py
+
       - name: Deploy to GitHub Pages
+        if: success() && !cancelled()
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_PACKAGE }}

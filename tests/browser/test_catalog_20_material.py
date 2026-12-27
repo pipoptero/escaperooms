@@ -1,5 +1,6 @@
 """Real card/detail smoke for the catalog editorial batch and Haunt videos."""
 
+import json
 import os
 import unittest
 from functools import partial
@@ -32,6 +33,26 @@ class CatalogMaterialBrowserTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
+    def test_visible_catalog_identity_after_deduplication(self):
+        catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))["catalogo"]
+        ids = {room["id"] for room in catalog}
+        merged = {
+            "el-laberinto-de-harry-799711", "el-torneo-de-los-magos", "hostal-83",
+            "la-caja-diabolica-99981", "megachef", "room-angie",
+            "sherlock-se-viste-de-negro-49191",
+        }
+        self.assertTrue(merged <= ids)
+        page = self.browser.new_page(service_workers="block")
+        try:
+            base = f"http://127.0.0.1:{self.server.server_port}/"
+            page.route("**/*", lambda route: route.continue_()
+                       if route.request.url.startswith(base) else route.abort())
+            page.goto(base, wait_until="domcontentloaded")
+            visible = page.evaluate("async () => { await loadCatalogo(); return CATALOGO.map(r => r.id); }")
+            self.assertEqual(sorted(visible), sorted(ids - merged))
+        finally:
+            page.close()
+
     def test_cards_synopses_and_haunt_videos(self):
         for width in (1440, 390):
             with self.subTest(width=width):
@@ -48,7 +69,6 @@ class CatalogMaterialBrowserTests(unittest.TestCase):
                       const ids = ['umbra', 'oh-fortuna', 'ecos-de-los-antiguos', 'haunt',
                         'gastro-escape-experiencity', 'academia-de-detectives'];
                       return {
-                        count: CATALOGO.length,
                         cards: ids.map(id => {
                           const room = CATALOGO.find(r => r.id === id);
                           const container = document.createElement('div');
@@ -58,7 +78,6 @@ class CatalogMaterialBrowserTests(unittest.TestCase):
                         })
                       };
                     }""")
-                    self.assertEqual(result["count"], 1758)
                     self.assertTrue(all(card["found"] and card["cover"] and card["synopsis"] > 100
                                         for card in result["cards"]), result["cards"])
                     page.evaluate("openDetail('catalogo', 'haunt')")
