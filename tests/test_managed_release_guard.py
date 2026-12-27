@@ -10,6 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
+from check_pages_candidate import check  # noqa: E402
 from managed_release_guard import is_managed_release, verify_validation_only  # noqa: E402
 
 
@@ -66,6 +67,51 @@ class ManagedReleaseGuardTests(unittest.TestCase):
         self.commit("Unexpected child")
         with self.assertRaisesRegex(ValueError, "HEAD differs"):
             verify_validation_only(head, self.repo)
+
+    def test_pages_accepts_only_current_managed_sha(self):
+        # Stand-in for origin using only this disposable local repository.
+        git(self.repo, "remote", "add", "origin", ".")
+        sha = self.commit("Candidate", "Vault-Managed-Release: true")
+        git(self.repo, "branch", "-M", "main")
+        env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="push",
+                   GITHUB_RUN_ATTEMPT="1", GITHUB_SHA=sha, TESTED_SHA=sha)
+        check(env, self.repo)
+        check(dict(env, GITHUB_EVENT_NAME="workflow_dispatch"), self.repo)
+        for change in [dict(GITHUB_REF="refs/heads/topic"), dict(GITHUB_EVENT_NAME="pull_request"),
+                       dict(GITHUB_RUN_ATTEMPT="2"), dict(TESTED_SHA=""),
+                       dict(TESTED_SHA="0" * 40), dict(GITHUB_SHA="0" * 40)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check(dict(env, **change), self.repo)
+        (self.repo / "payload.txt").write_text("second", encoding="utf-8")
+        git(self.repo, "add", "payload.txt")
+        other = self.commit("Unvalidated")
+        with self.assertRaisesRegex(ValueError, "checkout"):
+            check(env, self.repo)
+        with self.assertRaisesRegex(ValueError, "trailer"):
+            check(dict(env, TESTED_SHA=other, GITHUB_SHA=other), self.repo)
+        git(self.repo, "checkout", "--detach", sha)
+        with self.assertRaisesRegex(ValueError, "advanced"):
+            check(env, self.repo)
+
+    def test_pages_dependencies_and_artifact(self):
+        workflows = REPO / ".github" / "workflows"
+        quality = (workflows / "quality.yml").read_text(encoding="utf-8")
+        pages = (workflows / "deploy-pages.yml").read_text(encoding="utf-8")
+        self.assertIn("browser: [chromium, webkit]", quality)
+        self.assertIn("needs: [quality, browser, firebase-rules]", quality)
+        self.assertIn("jobs.validated.outputs.sha", quality)
+        self.assertIn("uses: ./.github/workflows/quality.yml", pages)
+        self.assertIn("needs: checks", pages)
+        self.assertIn("needs.checks.outputs.tested_sha == github.sha", pages)
+        self.assertIn("ref: ${{ needs.checks.outputs.tested_sha }}", pages)
+        self.assertIn("verify --expected-sha", pages)
+        self.assertIn("name: ${{ env.PAGES_PACKAGE }}", pages)
+        self.assertIn("artifact_name: ${{ env.PAGES_PACKAGE }}", pages)
+        upload = pages.index("actions/upload-pages-artifact@")
+        final_check = pages.rindex("python scripts/check_pages_candidate.py")
+        self.assertLess(upload, final_check)
+        self.assertLess(final_check, pages.index("actions/deploy-pages@"))
+        self.assertIn("if: success() && !cancelled()", pages[final_check:])
 
     def test_workflow_is_read_only_and_preserves_monitor_job_name(self):
         workflow = (REPO / ".github" / "workflows" / "update-data.yml").read_text(encoding="utf-8")

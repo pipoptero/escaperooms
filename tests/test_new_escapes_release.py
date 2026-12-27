@@ -1,4 +1,5 @@
 """Release guard for the five verified backlog additions and 2026 awards."""
+import hashlib
 import json
 import unittest
 from pathlib import Path
@@ -22,7 +23,9 @@ OFFICIAL_HOSTS = {
 class NewEscapesReleaseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))["catalogo"]
+        data = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
+        cls.catalog = data["catalogo"]
+        cls.metadata = data["meta"]
         cls.awards = json.loads((ROOT / "extra_awards.json").read_text(encoding="utf-8"))["awards"]
 
     def test_barcelona_booking_links_and_group_limits(self):
@@ -37,9 +40,16 @@ class NewEscapesReleaseTests(unittest.TestCase):
             self.assertIn(f'href="{booking}"', html)
             self.assertIn(f'#room/{slug}"', html)
 
+    def test_catalog_identity_snapshot(self):
+        # Update only after reviewing the added and removed IDs.
+        ids = sorted(room["id"] for room in self.catalog)
+        self.assertEqual(len(ids), 1765)
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertEqual(self.metadata["count"], len(ids))
+        self.assertEqual(hashlib.sha256("\n".join(ids).encode()).hexdigest(),
+                         "1e09b59acc0aea8be1e991f22b2f0f08652210e04067cde2908a5362ca85eba9")
+
     def test_minimal_rooms_and_unique_identity(self):
-        self.assertEqual(len(self.catalog), 1765)
-        self.assertEqual(len({room["id"] for room in self.catalog}), len(self.catalog))
         rooms = {room["id"]: room for room in self.catalog}
         self.assertEqual(NEW_IDS, NEW_IDS & rooms.keys())
         for identity in NEW_IDS:

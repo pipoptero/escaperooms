@@ -2,14 +2,21 @@ name: Validar calidad
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      tested_sha:
+        description: Commit that passed every required job
+        value: ${{ jobs.validated.outputs.sha }}
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -52,6 +59,9 @@ jobs:
       VAULT_TEST_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -77,6 +87,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -88,3 +101,13 @@ jobs:
       - run: npm ci
       - name: Probar reglas de Realtime Database en el emulador
         run: npm run test:firebase-rules
+
+  validated:
+    needs: [quality, browser, firebase-rules]
+    if: success() && needs.quality.result == 'success' && needs.browser.result == 'success' && needs.firebase-rules.result == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - id: commit
+        run: echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
