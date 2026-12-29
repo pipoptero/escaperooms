@@ -2116,7 +2116,7 @@
   </header>
 
   <div class="status-strip">
-    <div class="stats-bar" id="stats-bar"></div>
+    <div class="stats-bar" id="stats-bar" style="display:none"></div>
     <div class="auth-bar">
       <div class="auth-status" id="auth-status">
         <span class="auth-label">Cuenta personal</span>
@@ -2146,7 +2146,7 @@
   </div>
 
   <div class="content">
-    <div class="vault-guest-strip guest-only" id="vault-guest-strip">
+    <div class="vault-guest-strip guest-only" id="vault-guest-strip" style="display:none">
       <div>
         <div class="vault-guest-kicker">The Vault</div>
         <div class="vault-guest-title">Tu archivo de escape rooms, rankings y grupos escapistas.</div>
@@ -2185,7 +2185,7 @@
         <div class="vault-mini-list"><div class="vault-mini-item"><span>Historial y pendientes</span><strong>✓</strong></div><div class="vault-mini-item"><span>Mapa, XP y logros</span><strong>✓</strong></div><div class="vault-mini-item"><span>Grupos y rutas</span><strong>✓</strong></div><div class="vault-mini-item"><span>Avatares y cosméticos</span><strong>✓</strong></div></div>
       </section>
       <div class="vault-section-head"><div class="vault-section-title">Últimas reviews</div><div class="vault-section-note">Contenido disponible sin iniciar sesión</div></div>
-      <div class="vault-latest-grid"><a class="vault-latest-card" href="scream-parks/reviews/the-village-2026/" onclick="if(window.openScreamEditorialReview){event.preventDefault();openScreamEditorialReview('the-village-2026')}"><span class="vault-latest-img"><img src="images/scream-parks/the-village.jpg" alt="" width="78" height="104"></span><span><span class="vault-latest-kicker">Review The Vault · Scream Park</span><strong class="vault-latest-name">The Village — Insomnia Escape &amp; Scream Park 2026</strong><span class="vault-latest-meta">Entorno de Berga</span></span></a><a class="vault-latest-card" href="scream-parks/reviews/horrorland-2026/" onclick="if(window.openScreamEditorialReview){event.preventDefault();openScreamEditorialReview('horrorland-2026')}"><span class="vault-latest-img"><img src="images/scream-parks/horrorland.jpg" alt="" width="78" height="104"></span><span><span class="vault-latest-kicker">Review The Vault · Scream Park</span><strong class="vault-latest-name">Horrorland 2026</strong><span class="vault-latest-meta">Vilassar de Dalt</span></span></a><a class="vault-latest-card" href="reviews/cronologic-la-creacion/"><span class="vault-latest-img"><span>C</span></span><span><span class="vault-latest-kicker">Cronologic</span><strong class="vault-latest-name">Cronologic: La Creacion</strong><span class="vault-latest-meta">Barcelona - Barcelona</span></span></a></div>
+      <div class="vault-latest-grid"><a class="vault-latest-card" href="scream-parks/reviews/the-village-2026/" onclick="if(window.openScreamEditorialReview){event.preventDefault();openScreamEditorialReview('the-village-2026')}"><span class="vault-latest-img"><img src="images/scream-parks/the-village-240.webp" alt="" width="78" height="104"></span><span><span class="vault-latest-kicker">Review The Vault · Scream Park</span><strong class="vault-latest-name">The Village — Insomnia Escape &amp; Scream Park 2026</strong><span class="vault-latest-meta">Entorno de Berga</span></span></a><a class="vault-latest-card" href="scream-parks/reviews/horrorland-2026/" onclick="if(window.openScreamEditorialReview){event.preventDefault();openScreamEditorialReview('horrorland-2026')}"><span class="vault-latest-img"><img src="images/scream-parks/horrorland-240.webp" alt="" width="78" height="104"></span><span><span class="vault-latest-kicker">Review The Vault · Scream Park</span><strong class="vault-latest-name">Horrorland 2026</strong><span class="vault-latest-meta">Vilassar de Dalt</span></span></a><a class="vault-latest-card" href="reviews/cronologic-la-creacion/"><span class="vault-latest-img"><span>C</span></span><span><span class="vault-latest-kicker">Cronologic</span><strong class="vault-latest-name">Cronologic: La Creacion</strong><span class="vault-latest-meta">Barcelona - Barcelona</span></span></a></div>
       <!-- STATIC_HOME_END --></div>
     </div>
 
@@ -10132,8 +10132,9 @@ function vaultLatestReviewsHtml() {
       const entry = window.VaultScreamParkStates?.entries?.find(candidate => candidate.id === review.entityId && candidate.seasonId === review.seasonId);
       const name = `${entry?.name || review.entityId} ${review.seasonId.slice(-4)}`;
       const image = entry?.images?.[0] || 'images/brand/the-vault-round-logo.jpg';
+      const thumbnail = image.replace(/^images\/scream-parks\/(horrorland|the-village)\.jpg$/, 'images/scream-parks/$1-240.webp');
       return `<button class="vault-latest-card" type="button" aria-label="Abrir review de ${escapeHtml(name)}" onclick="openScreamEditorialReview('${review.seasonId}')">
-        <div class="vault-latest-img"><img src="${escapeHtml(image)}" alt="" width="78" height="104" loading="lazy" onerror="this.onerror=null;this.src='images/brand/the-vault-round-logo.jpg'"></div>
+        <div class="vault-latest-img"><img src="${escapeHtml(thumbnail)}" alt="" width="78" height="104" loading="lazy" onerror="this.onerror=null;this.src='images/brand/the-vault-round-logo.jpg'"></div>
         <div><div class="vault-latest-kicker">Review The Vault · Scream Park</div><div class="vault-latest-name">${escapeHtml(name)}</div>
         <div class="vault-latest-meta">${escapeHtml([entry?.city, entry?.province].filter(Boolean).join(' · ') || 'Scream Park')}</div></div></button>`;
     }
@@ -10274,9 +10275,8 @@ function switchTab(t) {
   });
   if (t === 'ranking') {
     renderRanking();
-    ensureStaticEnhancementsLoaded().then(() => {
-      if (ACTIVE_TAB === 'ranking') renderRanking();
-    });
+    // The loader refreshes the active panel once its data is ready.
+    if (!STATIC_ENHANCEMENTS_LOADED) ensureStaticEnhancementsLoaded();
   }
   else if (t === 'catalogo') {
     renderCatalogo();
@@ -11247,9 +11247,9 @@ function setDetailHash(kind, room) {
   if (!hash) return;
   CURRENT_DETAIL_HASH = hash;
   if (window.location.hash.slice(1) !== hash) {
-    if (ACTIVE_TAB === 'catalogo' && !location.hash) {
+    if ((ACTIVE_TAB === 'catalogo' || ACTIVE_TAB === 'ranking') && !location.hash) {
       history.replaceState({ ...history.state, vaultTab: ACTIVE_TAB }, '');
-      history.pushState({ vaultDetail: hash }, '', '#' + hash);
+      history.pushState({ vaultDetail: hash, vaultOrigin: ACTIVE_TAB }, '', '#' + hash);
     } else {
       history.replaceState(history.state, '', '#' + hash);
     }
@@ -11379,6 +11379,13 @@ function openDeepLinkFromHash() {
       ensureStaticEnhancementsLoaded().then(() => openDeepLinkFromHash());
     }
     return false;
+  }
+  if (ACTIVE_TAB === 'ranking' && history.state?.vaultOrigin === 'ranking'
+      && history.state.vaultDetail === location.hash.slice(1)) {
+    // Forward reopens the detail over the filtered ranking.
+    openDetail(target.kind, target.key, { updateHash: false });
+    CURRENT_DETAIL_HASH = location.hash.slice(1);
+    return true;
   }
   if (target.kind === 'hechos') switchTab('hechos');
   else if (target.kind === 'catalogo' && ACTIVE_TAB !== 'catalogo') switchTab('catalogo');
@@ -12975,6 +12982,13 @@ function rankingSourceTieDiff(a, b) {
 
 function renderRanking() {
   const reviewedKeys = new Set(reviewRooms().map(reviewRoomKey));
+  // Index exact matches once per render. Preserve the legacy fallback for aliases.
+  const recovered = personalStateRooms().map(roomKey);
+  const exactKeys = {
+    catalogo: new Set([...CATALOGO.map(roomKey), ...recovered]),
+    hechos: new Set([...reviewRooms().map(roomKey), ...recovered]),
+    pendientes: new Set([...PENDIENTES.map(roomKey), ...recovered])
+  };
   const rows = rankingRooms()
     .map(room => ({ room, global: globalRatingForRoom(room) }))
     .sort((a, b) => {
@@ -13001,7 +13015,10 @@ function renderRanking() {
     </tr></thead>
     <tbody>${rows.map(({ room, global }, i) => {
       const hasGroupReview = reviewedKeys.has(reviewRoomKey(room));
-      const detailRef = detailRefForRoom(room, hasGroupReview ? ['hechos','catalogo','pendientes'] : ['catalogo','hechos','pendientes']);
+      const order = hasGroupReview ? ['hechos','catalogo','pendientes'] : ['catalogo','hechos','pendientes'];
+      const key = roomKey(room);
+      const kind = order.find(section => exactKeys[section].has(key));
+      const detailRef = kind ? { kind, key } : detailRefForRoom(room, order);
       const detailKind = detailRef.kind;
       const detailKey = jsString(detailRef.key);
       const location = [cleanValue(room.ciudad), cleanValue(room.provincia)].filter(Boolean).join(' · ') || '—';
