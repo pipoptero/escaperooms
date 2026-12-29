@@ -490,6 +490,36 @@ class PendingModalTest(unittest.TestCase):
         page.locator('#catalog-more-top button').click()
         expect(cards.nth(36)).to_be_focused()
 
+    def test_rank_single_render_and_keyboard_return(self):
+        page = self.page_for()
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.evaluate("""() => {
+          const render = renderRanking;
+          window.rankRenders = 0;
+          renderRanking = () => { window.rankRenders++; render(); };
+        }""")
+        page.locator('#tab-rank').click()
+        rows = page.locator('#ranking-table tbody tr')
+        self.assertEqual(rows.count(), page.evaluate('rankingRooms().length'))
+        self.assertEqual(page.evaluate('rankRenders'), 1)
+        page.locator('#rank-terror-only').click()
+        self.assertEqual(rows.count(), page.evaluate('rankingRooms().length'))
+        last = rows.last
+        target = last.get_attribute('onclick')
+        last.press('Enter')
+        expect(page.locator('#detail-modal')).to_be_visible()
+        page.go_back()
+        expect(page.locator('#detail-modal')).not_to_be_visible()
+        self.assertEqual(last.get_attribute('onclick'), target)
+        expect(last).to_be_focused()
+        self.assertEqual(page.evaluate('rankTerrorFilter'), 'only')
+        page.go_forward()
+        expect(page.locator('#detail-modal')).to_be_visible()
+        page.keyboard.press('Escape')
+        page.wait_for_function("!location.hash")
+        expect(last).to_be_focused()
+        self.assertEqual(page.evaluate('ACTIVE_TAB'), 'ranking')
+
     def test_mobile_catalog_booking_links_and_rank_thumbnails(self):
         page = self.page_for()
         page.set_viewport_size({"width": 390, "height": 844})

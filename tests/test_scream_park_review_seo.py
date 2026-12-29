@@ -82,6 +82,10 @@ class ScreamParkReviewSeoTests(unittest.TestCase):
     def test_static_home_includes_latest_scream_review_without_changing_escape_count(self):
         stats = {"catalog": 1740, "reviews": 43, "ranking": 948, "locations": 44}
         html = static_home_fallback(stats, [])
+        for park in ("the-village", "horrorland"):
+            thumb = f"images/scream-parks/{park}-240.webp"
+            self.assertIn(f'src="{thumb}"', html)
+            self.assertLess((ROOT / thumb).stat().st_size, (ROOT / f"images/scream-parks/{park}.jpg").stat().st_size)
         self.assertIn('scream-parks/reviews/horrorland-2026/', html)
         self.assertIn('scream-parks/reviews/the-village-2026/', html)
         self.assertIn('Review The Vault · Scream Park', html)

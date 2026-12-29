@@ -2618,9 +2618,12 @@ def static_home_fallback(stats, rooms):
         if kind == "scream":
             entry = scream_entries[record["seasonId"]]
             name = f'{entry["name"]} {record["seasonId"][-4:]}'
+            image = (entry.get("images") or ["images/brand/the-vault-round-logo.jpg"])[0]
+            if image in ("images/scream-parks/horrorland.jpg", "images/scream-parks/the-village.jpg"):
+                image = image[:-4] + "-240.webp"
             return (f'<a class="vault-latest-card" href="scream-parks/reviews/{escape(record["seasonId"])}/" '
                     f'onclick="if(window.openScreamEditorialReview){{event.preventDefault();openScreamEditorialReview(\'{escape(record["seasonId"])}\')}}">'
-                    f'<span class="vault-latest-img"><img src="{escape((entry.get("images") or ["images/brand/the-vault-round-logo.jpg"])[0])}" alt="" width="78" height="104"></span>'
+                    f'<span class="vault-latest-img"><img src="{escape(image)}" alt="" width="78" height="104"></span>'
                     f'<span><span class="vault-latest-kicker">Review The Vault · Scream Park</span>'
                     f'<strong class="vault-latest-name">{escape(name)}</strong>'
                     f'<span class="vault-latest-meta">{escape(entry.get("city") or "Scream Park")}</span></span></a>')
