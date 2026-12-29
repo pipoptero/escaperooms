@@ -73,6 +73,11 @@ class CatalogMaterialBrowserTests(unittest.TestCase):
                           const room = CATALOGO.find(r => r.id === id);
                           const container = document.createElement('div');
                           if (room) container.innerHTML = cardCatalogo(room, 0);
+                          const cover = container.querySelector('.card-cover-img');
+                          const logo = container.querySelector('.card-logo.room-logo img');
+                          if (room?.imagen && (!cover || !logo || logo.loading !== 'lazy' || logo.src !== cover.src)) {
+                            throw new Error('Duplicate or eager card image: ' + id);
+                          }
                           return {id, found: !!room, cover: !!container.querySelector('img'),
                             synopsis: (room?.descripcion || '').length};
                         })
