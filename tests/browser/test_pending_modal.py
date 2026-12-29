@@ -490,6 +490,29 @@ class PendingModalTest(unittest.TestCase):
         page.locator('#catalog-more-top button').click()
         expect(cards.nth(36)).to_be_focused()
 
+    def test_ranking_retry_and_review_lookup(self):
+        page = self.context.new_page()
+        page.route('**/external_ratings.json', lambda route: route.fulfill(status=503))
+        page.goto(self.url)
+        page.locator('#tab-rank').click()
+        retry = page.get_by_role('button', name='Reintentar', exact=True)
+        expect(retry).to_be_visible()
+        self.assertFalse(page.evaluate('STATIC_ENHANCEMENTS_LOADED'))
+        self.assertEqual(page.locator('#ranking-table tbody tr').count(), 0)
+        page.unroute('**/external_ratings.json')
+        retry.click()
+        page.wait_for_function('STATIC_ENHANCEMENTS_LOADED')
+        expect(retry).not_to_be_visible()
+        self.assertEqual(page.locator('#ranking-table tbody tr').count(), page.evaluate('rankingRooms().length'))
+        self.assertTrue(page.evaluate("""() => {
+          const reviews = reviewRooms().map(room => [room, reviewIdentityKeys(room)]);
+          return CATALOGO.every(room => {
+            const keys = new Set(reviewIdentityKeys(room));
+            const first = reviews.find(([,ids]) => ids.some(id => keys.has(id)));
+            return theVaultReviewRoomFor(room) === (first ? first[0] : null);
+          });
+        }"""))
+
     def test_rank_single_render_and_keyboard_return(self):
         page = self.page_for()
         page.set_viewport_size({"width": 390, "height": 844})

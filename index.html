@@ -9228,10 +9228,11 @@ async function loadCatalogo() {
   if (CATALOG_LOADED) return true;
   if (CATALOG_LOAD_PROMISE) return CATALOG_LOAD_PROMISE;
   CATALOG_LOAD_PROMISE = (async () => { try {
-    const r = await fetch(`catalog.json?v=${STATIC_ASSET_VERSION}`, { cache: 'no-store' });
+    const r = await fetch(`catalog.json?v=${STATIC_ASSET_VERSION}`, { cache: 'no-cache' });
     if (!r.ok) return false;
     const d = await r.json();
-    CATALOGO = dedupeCatalogRooms(d.catalogo || []);
+    if (!Array.isArray(d.catalogo) || !d.catalogo.length) return false;
+    CATALOGO = dedupeCatalogRooms(d.catalogo);
     buildAutomaticReviewAliasesFromCatalog();
     invalidateReviewRoomsCache();
     CATALOG_LOADED = true;
@@ -9289,43 +9290,30 @@ function rebuildReviewAliasGroups() {
   );
 }
 
-async function loadTerpecaAwards() {
-  try {
-    const r = await fetch('terpeca_awards.json');
-    if (!r.ok) return;
-    const d = await r.json();
-    TERPECA_AWARDS = d.awards || [];
-    rebuildAwardIndexes();
-  } catch(e) {
-    console.warn('No se pudo cargar terpeca_awards.json:', e.message);
-  }
+async function fetchRankingData(path) {
+  // Revalidate on every visit so an unchanged file can use its HTTP validator.
+  const response = await fetch(path, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+  return response.json();
 }
 
 async function loadExtraAwards() {
-  try {
-    const r = await fetch('extra_awards.json');
-    if (!r.ok) return;
-    const d = await r.json();
-    EXTRA_AWARDS = d.awards || [];
-    rebuildAwardIndexes();
-  } catch(e) {
-    console.warn('No se pudo cargar extra_awards.json:', e.message);
-  }
+  const data = await fetchRankingData('extra_awards.json');
+  EXTRA_AWARDS = data.awards || [];
+  rebuildAwardIndexes();
 }
 
-async function loadExternalRatings() {
-  try {
-    const r = await fetch('external_ratings.json');
-    if (!r.ok) return;
-    const d = await r.json();
-    EXTERNAL_RATINGS = d.ratings || {};
-    EXTERNAL_RATINGS_META = d.meta || {};
-    GLOBAL_RATING_CACHE.clear();
-  } catch(e) {
-    console.warn('No se pudo cargar external_ratings.json:', e.message);
-    EXTERNAL_RATINGS = {};
-    EXTERNAL_RATINGS_META = {};
+async function fetchRankingInputs() {
+  const [terpeca, extra, external] = await Promise.all([
+    fetchRankingData('terpeca_awards.json'),
+    fetchRankingData('extra_awards.json'),
+    fetchRankingData('external_ratings.json')
+  ]);
+  if (!Array.isArray(terpeca.awards) || !Array.isArray(extra.awards) ||
+      !external.ratings || typeof external.ratings !== 'object' || Array.isArray(external.ratings)) {
+    throw new Error('Datos de ranking incompletos');
   }
+  return {terpeca, extra, external};
 }
 
 async function loadReviewPhotos() {
@@ -9483,23 +9471,51 @@ function setupAutomaticLiveRefresh() {
 
 async function loadStaticEnhancementsAfterInitialRender() {
   try {
-    await Promise.all([loadCatalogo(), loadOfficialVideos(), loadRoomRelationships()]);
-    await loadRoomAliases();
+    // Fetch concurrently, but commit the three ranking inputs together.
+    const [catalogReady, inputs] = await Promise.all([
+      loadCatalogo(), fetchRankingInputs(), loadOfficialVideos(), loadRoomRelationships(), loadReviewPhotos()
+    ]);
+    if (!catalogReady || !await loadRoomAliases()) throw new Error('Catálogo incompleto');
     await loadStaticPublishedReviews();
-    await loadTerpecaAwards();
-    await loadExtraAwards();
-    await loadExternalRatings();
-    await loadReviewPhotos();
+    if (!STATIC_PUBLISHED_REVIEWS_LOADED) throw new Error('Reseñas incompletas');
+    TERPECA_AWARDS = inputs.terpeca.awards;
+    EXTRA_AWARDS = inputs.extra.awards;
+    EXTERNAL_RATINGS = inputs.external.ratings;
+    EXTERNAL_RATINGS_META = inputs.external.meta || {};
+    rebuildAwardIndexes();
     // Locations are requested by maps and the route planner on demand.
     populateFilters();
     renderStats();
+    STATIC_ENHANCEMENTS_LOADED = true;
+    document.getElementById('static-load-retry')?.remove();
     renderActivePanel();
     updateFavCount();
     openDeepLinkFromHash();
-    STATIC_ENHANCEMENTS_LOADED = true;
   } catch (e) {
+    STATIC_ENHANCEMENTS_LOADED = false;
     console.warn('No se pudieron cargar los datos complementarios:', e.message);
+    showStaticLoadRetry();
   }
+}
+
+function showStaticLoadRetry() {
+  const panel = document.getElementById('panel-' + ACTIVE_TAB);
+  const direct = /^(#room\/|#buscar\?)/.test(location.hash);
+  if (!panel || (!direct && !['catalogo', 'ranking'].includes(ACTIVE_TAB))) return;
+  document.getElementById('static-load-retry')?.remove();
+  const retry = document.createElement('div');
+  retry.id = 'static-load-retry';
+  retry.className = 'result-info';
+  retry.setAttribute('role', 'alert');
+  retry.innerHTML = 'No se pudieron cargar los datos. <button class="auth-btn" type="button">Reintentar</button>';
+  retry.querySelector('button').onclick = async () => {
+    retry.querySelector('button').disabled = true;
+    const ready = await ensureStaticEnhancementsLoaded();
+    if (ready && !location.hash && document.activeElement === document.body) {
+      document.querySelector('.tab[aria-current="page"]')?.focus({preventScroll: true});
+    }
+  };
+  panel.prepend(retry);
 }
 
 function ensureStaticEnhancementsLoaded() {
@@ -10280,9 +10296,7 @@ function switchTab(t) {
   }
   else if (t === 'catalogo') {
     renderCatalogo();
-    ensureStaticEnhancementsLoaded().then(() => {
-      if (ACTIVE_TAB === 'catalogo') renderCatalogo();
-    });
+    if (!STATIC_ENHANCEMENTS_LOADED) ensureStaticEnhancementsLoaded();
   }
   else if (t === 'scream-parks') mountScreamParksPreview();
   else if (t === 'hechos') renderHechos();
@@ -11376,7 +11390,7 @@ function openDeepLinkFromHash() {
   const target = findDeepLinkTarget(parsed.type, parsed.key);
   if (!target) {
     if (!STATIC_ENHANCEMENTS_LOADED && ['room', 'catalogo', 'sala'].includes(parsed.type)) {
-      ensureStaticEnhancementsLoaded().then(() => openDeepLinkFromHash());
+      ensureStaticEnhancementsLoaded(); // The loader resolves the current hash once, after success.
     }
     return false;
   }
@@ -12798,11 +12812,25 @@ function externalSourceLabel(sourceId) {
   }[sourceId] || sourceId;
 }
 
+// The first review in registry order wins, even when several aliases match.
+const reviewLookupByList = new WeakMap();
 function theVaultReviewRoomFor(room) {
-  const keys = new Set(reviewIdentityKeys(room));
-  return reviewRooms().find(reviewRoom =>
-    reviewIdentityKeys(reviewRoom).some(key => keys.has(key))
-  ) || null;
+  const reviews = reviewRooms();
+  let positions = reviewLookupByList.get(reviews);
+  if (!positions) {
+    positions = new Map();
+    reviews.forEach((review, i) => {
+      for (const key of reviewIdentityKeys(review)) {
+        if (!positions.has(key)) positions.set(key, i);
+      }
+    });
+    reviewLookupByList.set(reviews, positions);
+  }
+  let first = reviews.length;
+  for (const key of reviewIdentityKeys(room)) {
+    if (positions.has(key)) first = Math.min(first, positions.get(key));
+  }
+  return reviews[first] || null;
 }
 
 function theVaultReviewSourceForRoom(room) {
@@ -12981,6 +13009,10 @@ function rankingSourceTieDiff(a, b) {
 }
 
 function renderRanking() {
+  if (!STATIC_ENHANCEMENTS_LOADED) {
+    document.getElementById('result-info-rank').textContent = 'Cargando ranking…';
+    return;
+  }
   const reviewedKeys = new Set(reviewRooms().map(reviewRoomKey));
   // Index exact matches once per render. Preserve the legacy fallback for aliases.
   const recovered = personalStateRooms().map(roomKey);
