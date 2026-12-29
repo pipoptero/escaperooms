@@ -11109,7 +11109,7 @@ function awardFilterLabel(filter) {
 function faviconHtml(webUrl, cssClass, room = null) {
   const localSrc = roomImageSrc(room || {}, false);
   if (localSrc) {
-    return `<div class="${cssClass} room-logo"><img src="${escapeHtml(localSrc)}" alt="" onerror="this.src='images/brand/icon-round-192.png'"></div>`;
+    return `<div class="${cssClass} room-logo"><img src="${escapeHtml(versionedLocalAsset(localSrc))}" alt="" loading="lazy" decoding="async" onerror="this.src='images/brand/icon-round-192.png'"></div>`;
   }
   const fallbackImg = `<img src="images/brand/icon-round-192.png" alt="" style="display:${webUrl ? 'none' : 'block'}">`;
   if (!webUrl) return `<div class="${cssClass}">${fallbackImg}</div>`;
@@ -12529,8 +12529,6 @@ function renderCatalogo() {
       if (!score) return false;
       relevance.set(c, score);
     }
-    const groupState = groupStateFor(c);
-    const userState = userStateFor(c);
     if (comunidad && communityOf(c) !== comunidad) return false;
     if (prov && String(c.provincia || '').trim() !== prov) return false;
     if (ciudad && String(c.ciudad || '').trim() !== ciudad) return false;
@@ -12541,7 +12539,7 @@ function renderCatalogo() {
     const status = catalogAvailability(c);
     if (availability === 'open' ? !['booking','open'].includes(status) : availability && status !== availability) return false;
     if (duration && duration !== durationBand(c.duracion)) return false;
-    if (hideDone && (groupState.done || isRoomDoneForUser(c))) return false;
+    if (hideDone && (groupStateFor(c).done || isRoomDoneForUser(c))) return false;
     if (showOnlyFavs && !iLiked(favoriteKey(c))) return false;
     return true;
   });
@@ -12551,10 +12549,16 @@ function renderCatalogo() {
   if (sortCatalogo === 'awards') {
     // Keep scores local to this render so refreshed awards never use stale values.
     const scores = new Map(f.map(room => [room, catalogAwardSortScore(room)]));
+    // Resolve ties on demand, at most once per room in this render.
+    const tieScores = new Map();
+    function tieScore(room) {
+      if (!tieScores.has(room)) tieScores.set(room, globalRatingForRoom(room).score || 0);
+      return tieScores.get(room);
+    }
     f.sort((a, b) => {
       const awardDiff = scores.get(b) - scores.get(a);
       if (awardDiff) return awardDiff;
-      const globalDiff = (globalRatingForRoom(b).score || 0) - (globalRatingForRoom(a).score || 0);
+      const globalDiff = tieScore(b) - tieScore(a);
       if (globalDiff) return globalDiff;
       const ratingDiff = (parseFloat(displayRating(b)) || 0) - (parseFloat(displayRating(a)) || 0);
       if (ratingDiff) return ratingDiff;
@@ -12970,6 +12974,7 @@ function rankingSourceTieDiff(a, b) {
 }
 
 function renderRanking() {
+  const reviewedKeys = new Set(reviewRooms().map(reviewRoomKey));
   const rows = rankingRooms()
     .map(room => ({ room, global: globalRatingForRoom(room) }))
     .sort((a, b) => {
@@ -12995,7 +13000,7 @@ function renderRanking() {
       <th>Fuentes</th><th>Ciudad</th>
     </tr></thead>
     <tbody>${rows.map(({ room, global }, i) => {
-      const hasGroupReview = reviewRooms().some(item => reviewRoomKey(item) === reviewRoomKey(room));
+      const hasGroupReview = reviewedKeys.has(reviewRoomKey(room));
       const detailRef = detailRefForRoom(room, hasGroupReview ? ['hechos','catalogo','pendientes'] : ['catalogo','hechos','pendientes']);
       const detailKind = detailRef.kind;
       const detailKey = jsString(detailRef.key);
