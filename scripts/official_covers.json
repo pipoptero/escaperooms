@@ -70,6 +70,76 @@
       "peso_bytes": "38588",
       "sha256_variante": "7e8088d606838829874cfe11540aabb7b1d30c3f92458a8dcb7e35db84d59c2e",
       "path": "images/official/radios-novikov.webp"
+    },
+    "casanova-la-fuga-de-bcn": {
+      "nombre": "Casanova: La Fuga de Barcelona",
+      "operador": "The Rombo Code",
+      "ciudad": "Barcelona",
+      "ficha_oficial": "https://therombocodebcn.es/juegos/la-fuga-de-casanova/",
+      "archivo_oficial": "https://therombocodebcn.es/_next/image/?url=%2Fmedia%2Flegacy%2Fcartel-casanova-2026-11.webp&w=3840&q=75",
+      "dimensiones": "1024x1536",
+      "bytes": "241235",
+      "sha256": "55497493ebb5910d4292d7d3a590b1be09a6b4d170ca5ab89c8cc7fd3139a48c",
+      "resolucion": "640x960",
+      "peso_bytes": "170918",
+      "sha256_variante": "413f3aa1442095c4ad0f5ba746dfc276b649b039ba84c7fdba091f8e2c887403",
+      "path": "images/official/casanova-la-fuga-de-bcn.webp"
+    },
+    "tras-el-espejo-233301": {
+      "nombre": "Tras el Espejo",
+      "operador": "The Rombo Code",
+      "ciudad": "Barcelona",
+      "ficha_oficial": "https://therombocodebcn.es/juegos/tras-el-espejo/",
+      "archivo_oficial": "https://therombocodebcn.es/_next/image/?url=%2Fmedia%2Flegacy%2Fcartel-tras-el-espejo-2026-11.webp&w=3840&q=75",
+      "dimensiones": "1024x1536",
+      "bytes": "147804",
+      "sha256": "fcf57d0793b9ee23f906e01a805fa2794d834181d7026a36fe0c7f050c08060c",
+      "resolucion": "640x960",
+      "peso_bytes": "104684",
+      "sha256_variante": "d8b6b26c5e8555f9405ac4659dbebffcf9f763daf0bfed5af62624ffb62c0358",
+      "path": "images/official/tras-el-espejo-233301.webp"
+    },
+    "el-secreto-del-camino-madrid": {
+      "nombre": "El Secreto del Camino",
+      "operador": "The Rombo Code",
+      "ciudad": "Madrid",
+      "ficha_oficial": "https://therombocode.es/madrid/juegos/el-secreto-del-camino/",
+      "archivo_oficial": "https://therombocode.es/madrid/wp-content/uploads/2018/09/El-secreto-del-Camino-Master-vertical.png",
+      "dimensiones": "707x1000",
+      "bytes": "239650",
+      "sha256": "ca5259e799653385862774bda3b8dcce887312edcc50802ad0c4399ca6cd97fa",
+      "resolucion": "679x960",
+      "peso_bytes": "38392",
+      "sha256_variante": "a8a0e9ab9b309199e4d8df6a65fde0b3a665b3e4ecd7649593a315b53c8b7a6a",
+      "path": "images/official/el-secreto-del-camino-madrid.webp"
+    },
+    "la-fuga-de-casanova": {
+      "nombre": "Casanova – La Fuga de Bilbao",
+      "operador": "The Rombo Code",
+      "ciudad": "Bilbao",
+      "ficha_oficial": "https://therombocode.es/bilbao/juegos/la-fuga-de-casanova/",
+      "archivo_oficial": "https://therombocode.es/bilbao/wp-content/uploads/2018/09/La-fuga-de-Casanova-Master-vertical.png",
+      "dimensiones": "707x1000",
+      "bytes": "198342",
+      "sha256": "7937b9b04b0bd811d46a780eb938fbfe7a41c3db9e632d54e405cc17ef55c453",
+      "resolucion": "679x960",
+      "peso_bytes": "31656",
+      "sha256_variante": "27c1708fb398985bc0d5f933a79e5c2b458448be119fd2c6e4f3c10a860fccca",
+      "path": "images/official/la-fuga-de-casanova.webp"
+    },
+    "escape-bus-sevilla-transporte-de-prisioneros": {
+      "nombre": "Escape Bus Sevilla: Transporte de Prisioneros",
+      "operador": "The Rombo Code",
+      "ciudad": "Castilleja de la Cuesta",
+      "ficha_oficial": "https://therombocode.es/sevilla/juegos/escape-bus-sevilla/",
+      "archivo_oficial": "https://therombocode.es/sevilla/wp-content/uploads/2020/07/Prison-Bus-Master-vertical.jpg",
+      "dimensiones": "291x412",
+      "bytes": "51958",
+      "sha256": "eaa0533587cbfc2709876eef7c15b921d8dcd7c3d2921a5575cda534236c84d4",
+      "resolucion": "291x412",
+      "peso_bytes": "51958",
+      "sha256_variante": "eaa0533587cbfc2709876eef7c15b921d8dcd7c3d2921a5575cda534236c84d4",
+      "path": "images/official/escape-bus-sevilla-transporte-de-prisioneros.jpg"
     }
   }
 }
