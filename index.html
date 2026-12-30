@@ -2069,7 +2069,18 @@
 .pwa-version{display:inline-block;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
 </style>
 <link rel="stylesheet" href="scream-parks/styles.css">
-</head>
+<style>#grid-catalogo .card-media > img[src*="images/official/"] {
+  object-fit:scale-down; height:calc(100% - 68px); padding:6px 6px 0; transform:none;
+}
+#grid-catalogo .card-media:has(>img[src*="images/official/"])::after { background:none }
+#grid-catalogo .card-media .room-logo img[src*="images/official/"] {object-fit:contain; transform:none}
+.detail-media img[src*="images/official/"] {object-fit:scale-down; transform:none}
+@media (min-width: 1000px) {
+  #grid-catalogo .card-media > img[src*="images/official/"]:is([src*="tras-el-espejo-madrid"],[src*="la-ultima-funcion"],[src*="misterio-de-quijote"]) {
+    padding: 10px 54px 10px;
+  }
+}
+</style></head>
 <body>
 
 <div id="loading">
@@ -3099,7 +3110,16 @@ function cardImageFitClass(room) {
   if (!src.includes('images/catalgo_propio_web_escape/optimized/')) return '';
   return `card-cover-img card-cover-${cssSafe(roomKey(room) || slugify(room?.nombre || 'room'))}`;
 }
+// Fallback only. Keep generated catalog and ranking records unchanged.
+const officialCatalogCovers = new Map([
+  ['la-ultima-funcion', 'images/official/la-ultima-funcion.webp'],
+  ['tras-el-espejo-madrid', 'images/official/tras-el-espejo-madrid.webp'],
+  ['misterio-de-quijote', 'images/official/misterio-de-quijote.png'],
+  ['battlestar', 'images/official/battlestar.webp'],
+  ['radios-novikov', 'images/official/radios-novikov.webp'],
+]);
 function catalogImageHtml(p) {
+  if (!p.imagen && officialCatalogCovers.has(p.id)) p = {...p, imagen:officialCatalogCovers.get(p.id)};
   const initial = (p.nombre || '?').trim().slice(0, 1).toUpperCase();
   const fallback = `<div class="card-media-fallback">${initial}</div>`;
   if (!p.imagen) return fallback;
@@ -11410,6 +11430,7 @@ function openDeepLinkFromHash() {
 }
 
 function detailImageHtml(room, kind) {
+  if (kind === 'catalogo' && !room.imagen && officialCatalogCovers.has(room.id)) room = {...room, imagen:officialCatalogCovers.get(room.id)};
   const initial = escapeHtml((room.nombre || '?').trim().slice(0, 1).toUpperCase());
   const fallback = `<div class="card-media-fallback">${initial}</div>`;
   const src = versionedLocalAsset(roomImageSrc(room));

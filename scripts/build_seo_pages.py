@@ -2186,6 +2186,9 @@ def room_body_fallback_description(room, name, company, city):
     return f"{identity}, con datos de {', '.join(available[:-1])} y {available[-1]}."
 
 
+OFFICIAL_COVERS = json.loads((ROOT / "scripts/official_covers.json").read_text(encoding="utf-8"))["covers"]
+
+
 def room_page(item, position, location_links=None, review_slugs=None, videos_data=None, photos_data=None):
     room = item["room"]
     rating = item.get("rating") or {}
@@ -2194,7 +2197,8 @@ def room_page(item, position, location_links=None, review_slugs=None, videos_dat
     company = canonical_room_company(room)
     slug = seo_room_url_slug(room)
     canonical = site_url(f"/salas/{slug}/")
-    app_id = room.get("id") if room.get("id") in RANKING_DESTINATIONS.values() or room.get("id") == "virus-559841" else app_hash_key(room)
+    official = OFFICIAL_COVERS.get(room.get("id"))
+    app_id = room.get("id") if official or room.get("id") in RANKING_DESTINATIONS.values() or room.get("id") == "virus-559841" else app_hash_key(room)
     app_link = site_url(f"/#room/{app_id}")
     score = decimal(rating.get("display_score", rating.get("global_score")))
     has_score = score > 0
@@ -2223,8 +2227,10 @@ def room_page(item, position, location_links=None, review_slugs=None, videos_dat
         seo_description = fallback_description
     description = short_description({"descripcion": seo_description})
     body_description = description if has_score else short_description({"descripcion": body_fallback})
-    image = asset_url(room.get("imagen") or "images/brand/social-card.png")
-    cover = page_asset(room.get("imagen") or "images/brand/social-card.png")
+    artwork = room.get("imagen") or (official and official["path"]) or "images/brand/social-card.png"
+    image = asset_url(artwork)
+    cover = page_asset(artwork)
+    fit = ' style="object-fit:scale-down"' if official and not room.get("imagen") else ""
     title = f"{name}: ranking y puntuaciones | {SITE_NAME}" if has_score else f"{name}: ficha de escape room | {SITE_NAME}"
     location = " · ".join(value for value in (city, province) if value)
     meta_values = [
@@ -2406,7 +2412,7 @@ def room_page(item, position, location_links=None, review_slugs=None, videos_dat
 {seo_header("catalog")}
 <main class="wrap" id="contenido">
   <article class="detail-hero">
-    <img class="cover" src="{escape(cover)}" alt="Cartel de {escape(name)}">
+    <img class="cover"{fit} src="{escape(cover)}" alt="Cartel de {escape(name)}">
     <div>
       <div class="kicker">{f'Sala destacada #{position}' if has_score else 'Ficha de catálogo'}</div>
       <h1>{escape(name)}</h1>
