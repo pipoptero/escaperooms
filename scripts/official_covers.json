@@ -1,0 +1,75 @@
+{
+  "permiso": "Uso de imágenes oficiales comunicado por el responsable de The Vault. Composición íntegra, sin ampliación.",
+  "covers": {
+    "la-ultima-funcion": {
+      "nombre": "La Última Función",
+      "operador": "The Rombo Code",
+      "ciudad": "Barcelona",
+      "ficha_oficial": "https://therombocodebcn.es/juegos/la-ultima-funcion/",
+      "archivo_oficial": "https://therombocodebcn.es/_next/image/?url=%2Fmedia%2Flegacy%2Fcartel-la-ultima-funcion-2026-11.webp&w=3840&q=75",
+      "dimensiones": "1024x1536",
+      "bytes": "159602",
+      "sha256": "7532a2dcb4689e8a21495470b1e2752231ff38b0fd4f8825072dda40bd7efc8b",
+      "resolucion": "640x960",
+      "peso_bytes": "119292",
+      "sha256_variante": "1b74d6dcc50bdec094e62226820455359c34bf12e2c45a911838bea6a40eb6e5",
+      "path": "images/official/la-ultima-funcion.webp"
+    },
+    "tras-el-espejo-madrid": {
+      "nombre": "Tras el Espejo",
+      "operador": "The Rombo Code",
+      "ciudad": "Madrid",
+      "ficha_oficial": "https://therombocode.es/madrid/juegos/tras-el-espejo/",
+      "archivo_oficial": "https://therombocode.es/madrid/wp-content/uploads/2018/09/Tras-el-espejo-Master-vertical.png",
+      "dimensiones": "707x1000",
+      "bytes": "123800",
+      "sha256": "bacce29fa2c93161124c0bb881e6d012c5156a75cd8df25549f4865541a66610",
+      "resolucion": "679x960",
+      "peso_bytes": "29042",
+      "sha256_variante": "3bfc5a85375e6848e40f38f72096621f244fb8ec4c768a88f345a01ff56087df",
+      "path": "images/official/tras-el-espejo-madrid.webp"
+    },
+    "misterio-de-quijote": {
+      "nombre": "El Misterio de Don Quijote",
+      "operador": "The Rombo Code",
+      "ciudad": "Madrid",
+      "ficha_oficial": "https://therombocode.es/madrid/juegos/el-misterio-de-don-quijote/",
+      "archivo_oficial": "https://therombocode.es/madrid/wp-content/uploads/2018/08/img-juego-banner.png",
+      "dimensiones": "291x413",
+      "bytes": "93188",
+      "sha256": "d2b8128a2e1f00cd3bd57607ba6586b06f646d1328ed4f42afe1f158a8e4206d",
+      "resolucion": "291x413",
+      "peso_bytes": "93188",
+      "sha256_variante": "d2b8128a2e1f00cd3bd57607ba6586b06f646d1328ed4f42afe1f158a8e4206d",
+      "path": "images/official/misterio-de-quijote.png"
+    },
+    "battlestar": {
+      "nombre": "Battlestar",
+      "operador": "Mystery Gate",
+      "ciudad": "Arteixo",
+      "ficha_oficial": "https://www.mysterygate.es/escape-room/battlestar/",
+      "archivo_oficial": "https://www.mysterygate.es/wp-content/uploads/Escape-Room-Coruna-Imagen-1.webp",
+      "dimensiones": "1024x768",
+      "bytes": "126908",
+      "sha256": "752ce8e0923b2e11d60258956b26372086664990e8588dbdf3ede4dc19070710",
+      "resolucion": "720x540",
+      "peso_bytes": "107342",
+      "sha256_variante": "b9afc4f465d602d695cb5420bf06973d78e32cc5512a318bec5d63daa9b99fb9",
+      "path": "images/official/battlestar.webp"
+    },
+    "radios-novikov": {
+      "nombre": "Radios Novikov",
+      "operador": "Spacetime Syndicate",
+      "ciudad": "Barcelona",
+      "ficha_oficial": "https://www.radiosnovikov.com/",
+      "archivo_oficial": "https://www.radiosnovikov.com/wp-content/uploads/2026/08/oscilloscope-cinematic-socials.png",
+      "dimensiones": "1200x630",
+      "bytes": "752013",
+      "sha256": "58b70b50e2cda60f07b0960f25d9070bfc42034f125db120f9118caf85b77afc",
+      "resolucion": "720x378",
+      "peso_bytes": "38588",
+      "sha256_variante": "7e8088d606838829874cfe11540aabb7b1d30c3f92458a8dcb7e35db84d59c2e",
+      "path": "images/official/radios-novikov.webp"
+    }
+  }
+}
