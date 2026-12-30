@@ -2076,8 +2076,20 @@
 #grid-catalogo .card-media .room-logo img[src*="images/official/"] {object-fit:contain; transform:none}
 .detail-media img[src*="images/official/"] {object-fit:scale-down; transform:none}
 @media (min-width: 1000px) {
-  #grid-catalogo .card-media > img[src*="images/official/"]:is([src*="tras-el-espejo-madrid"],[src*="la-ultima-funcion"],[src*="misterio-de-quijote"]) {
+  #grid-catalogo .card-media > img[src*="images/official/"]:is(
+    [src*="/la-ultima-funcion."],
+    [src*="/tras-el-espejo-madrid."],
+    [src*="/misterio-de-quijote."],
+    [src*="/casanova-la-fuga-de-bcn."],
+    [src*="/tras-el-espejo-233301."],
+    [src*="/el-secreto-del-camino-madrid."],
+    [src*="/la-fuga-de-casanova."],
+    [src*="/escape-bus-sevilla-transporte-de-prisioneros."]
+  ) {
     padding: 10px 54px 10px;
+  }
+  #grid-catalogo .card-media > img[src*="images/official/"]:is([src*="/official/casanova-la-fuga-de-bcn."], [src*="/official/la-fuga-de-casanova."]) {
+    padding-top: 56px;
   }
 }
 </style></head>
@@ -3112,6 +3124,11 @@ function cardImageFitClass(room) {
 }
 // Fallback only. Keep generated catalog and ranking records unchanged.
 const officialCatalogCovers = new Map([
+  ['escape-bus-sevilla-transporte-de-prisioneros', 'images/official/escape-bus-sevilla-transporte-de-prisioneros.jpg'],
+  ['la-fuga-de-casanova', 'images/official/la-fuga-de-casanova.webp'],
+  ['el-secreto-del-camino-madrid', 'images/official/el-secreto-del-camino-madrid.webp'],
+  ['tras-el-espejo-233301', 'images/official/tras-el-espejo-233301.webp'],
+  ['casanova-la-fuga-de-bcn', 'images/official/casanova-la-fuga-de-bcn.webp'],
   ['la-ultima-funcion', 'images/official/la-ultima-funcion.webp'],
   ['tras-el-espejo-madrid', 'images/official/tras-el-espejo-madrid.webp'],
   ['misterio-de-quijote', 'images/official/misterio-de-quijote.png'],
