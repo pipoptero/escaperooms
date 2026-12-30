@@ -2076,21 +2076,8 @@
 #grid-catalogo .card-media .room-logo img[src*="images/official/"] {object-fit:contain; transform:none}
 .detail-media img[src*="images/official/"] {object-fit:scale-down; transform:none}
 @media (min-width: 1000px) {
-  #grid-catalogo .card-media > img[src*="images/official/"]:is(
-    [src*="/la-ultima-funcion."],
-    [src*="/tras-el-espejo-madrid."],
-    [src*="/misterio-de-quijote."],
-    [src*="/casanova-la-fuga-de-bcn."],
-    [src*="/tras-el-espejo-233301."],
-    [src*="/el-secreto-del-camino-madrid."],
-    [src*="/la-fuga-de-casanova."],
-    [src*="/escape-bus-sevilla-transporte-de-prisioneros."]
-  ) {
-    padding: 10px 54px 10px;
-  }
-  #grid-catalogo .card-media > img[src*="images/official/"]:is([src*="/official/casanova-la-fuga-de-bcn."], [src*="/official/la-fuga-de-casanova."]) {
-    padding-top: 56px;
-  }
+  #grid-catalogo .card-media > img.official-portrait {padding:10px 54px}
+  #grid-catalogo .card-media:has(.award-stack > *) > img.official-portrait {padding-top:56px}
 }
 </style></head>
 <body>
@@ -3123,24 +3110,33 @@ function cardImageFitClass(room) {
   return `card-cover-img card-cover-${cssSafe(roomKey(room) || slugify(room?.nombre || 'room'))}`;
 }
 // Fallback only. Keep generated catalog and ranking records unchanged.
+// BEGIN official covers (scripts/sync_official_covers.py)
 const officialCatalogCovers = new Map([
-  ['escape-bus-sevilla-transporte-de-prisioneros', 'images/official/escape-bus-sevilla-transporte-de-prisioneros.jpg'],
-  ['la-fuga-de-casanova', 'images/official/la-fuga-de-casanova.webp'],
-  ['el-secreto-del-camino-madrid', 'images/official/el-secreto-del-camino-madrid.webp'],
-  ['tras-el-espejo-233301', 'images/official/tras-el-espejo-233301.webp'],
-  ['casanova-la-fuga-de-bcn', 'images/official/casanova-la-fuga-de-bcn.webp'],
-  ['la-ultima-funcion', 'images/official/la-ultima-funcion.webp'],
-  ['tras-el-espejo-madrid', 'images/official/tras-el-espejo-madrid.webp'],
-  ['misterio-de-quijote', 'images/official/misterio-de-quijote.png'],
-  ['battlestar', 'images/official/battlestar.webp'],
-  ['radios-novikov', 'images/official/radios-novikov.webp'],
+  ['acampada', {src: 'images/official/acampada.jpg', portrait: true}],
+  ['battlestar', {src: 'images/official/battlestar.webp', portrait: false}],
+  ['casanova-la-fuga-de-bcn', {src: 'images/official/casanova-la-fuga-de-bcn.webp', portrait: true}],
+  ['el-orfanato', {src: 'images/official/el-orfanato.webp', portrait: true}],
+  ['el-rescate', {src: 'images/official/el-rescate.webp', portrait: true}],
+  ['el-secreto-del-camino-madrid', {src: 'images/official/el-secreto-del-camino-madrid.webp', portrait: true}],
+  ['escape-bus-sevilla-transporte-de-prisioneros', {src: 'images/official/escape-bus-sevilla-transporte-de-prisioneros.jpg', portrait: true}],
+  ['la-caida-del-regimen', {src: 'images/official/la-caida-del-regimen.webp', portrait: true}],
+  ['la-fuga-de-casanova', {src: 'images/official/la-fuga-de-casanova.webp', portrait: true}],
+  ['la-trampa', {src: 'images/official/la-trampa.webp', portrait: true}],
+  ['la-ultima-funcion', {src: 'images/official/la-ultima-funcion.webp', portrait: true}],
+  ['misterio-de-quijote', {src: 'images/official/misterio-de-quijote.png', portrait: true}],
+  ['radios-novikov', {src: 'images/official/radios-novikov.webp', portrait: false}],
+  ['reina-roja', {src: 'images/official/reina-roja.webp', portrait: true}],
+  ['tras-el-espejo-233301', {src: 'images/official/tras-el-espejo-233301.webp', portrait: true}],
+  ['tras-el-espejo-madrid', {src: 'images/official/tras-el-espejo-madrid.webp', portrait: true}],
 ]);
+// END official covers
 function catalogImageHtml(p) {
-  if (!p.imagen && officialCatalogCovers.has(p.id)) p = {...p, imagen:officialCatalogCovers.get(p.id)};
+  const cover = !p.imagen && officialCatalogCovers.get(p.id);
+  if (cover) p = {...p, imagen:cover.src};
   const initial = (p.nombre || '?').trim().slice(0, 1).toUpperCase();
   const fallback = `<div class="card-media-fallback">${initial}</div>`;
   if (!p.imagen) return fallback;
-  const fitClass = cardImageFitClass(p);
+  const fitClass = cover?.portrait ? "official-portrait" : cardImageFitClass(p);
   const src = versionedLocalAsset(p.imagen);
   return `<img class="${fitClass}" src="${src}" alt="${escapeHtml(p.nombre || 'Escape room')}" loading="lazy" decoding="async" onerror="this.replaceWith(this.nextElementSibling)">${fallback}`;
 }
@@ -11447,7 +11443,7 @@ function openDeepLinkFromHash() {
 }
 
 function detailImageHtml(room, kind) {
-  if (kind === 'catalogo' && !room.imagen && officialCatalogCovers.has(room.id)) room = {...room, imagen:officialCatalogCovers.get(room.id)};
+  if (kind === 'catalogo' && !room.imagen && officialCatalogCovers.has(room.id)) room = {...room, imagen:officialCatalogCovers.get(room.id).src};
   const initial = escapeHtml((room.nombre || '?').trim().slice(0, 1).toUpperCase());
   const fallback = `<div class="card-media-fallback">${initial}</div>`;
   const src = versionedLocalAsset(roomImageSrc(room));

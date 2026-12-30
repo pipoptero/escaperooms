@@ -543,6 +543,24 @@ class PendingModalTest(unittest.TestCase):
         expect(last).to_be_focused()
         self.assertEqual(page.evaluate('ACTIVE_TAB'), 'ranking')
 
+    def test_official_cover_identity_and_priority(self):
+        page = self.page_for()
+        covers = json.loads((ROOT / 'scripts/official_covers.json').read_text(encoding='utf8'))['covers']
+        for width in (390, 1440):
+            page.set_viewport_size({'width': width, 'height': 900})
+            errors = page.evaluate("""covers => Object.entries(covers).filter(([id, item]) => {
+              const room = CATALOGO.find(r => r.id === id);
+              if (!room || findDeepLinkTarget('room', slugify(id))?.key !== id) return true;
+              const own = {...room, imagen: 'images/brand/social-card.png'};
+              const card = catalogImageHtml(room);
+              const detail = detailImageHtml(room, 'catalogo');
+              return !card.includes(room.imagen || item.path) || !detail.includes(room.imagen || item.path)
+                || !catalogImageHtml(own).includes(own.imagen)
+                || !detailImageHtml(own, 'catalogo').includes(own.imagen)
+                || (!room.imagen && !card.includes('loading="lazy"'));
+            }).map(([id]) => id)""", covers)
+            self.assertEqual(errors, [])
+
     def test_mobile_catalog_booking_links_and_rank_thumbnails(self):
         page = self.page_for()
         page.set_viewport_size({"width": 390, "height": 844})
